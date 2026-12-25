@@ -1,0 +1,13 @@
+services:
+  - type: web
+    name: stage2-study
+    runtime: static
+    buildCommand: ""
+    staticPublishPath: .
+    headers:
+      - path: /*
+        name: X-Robots-Tag
+        value: noindex
+      - path: /*
+        name: Referrer-Policy
+        value: strict-origin-when-cross-origin
