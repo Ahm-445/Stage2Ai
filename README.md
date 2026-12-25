@@ -12,14 +12,13 @@ YouTube videos do not play when you double-click `index.html`. Start a small ser
 
 Then open http://localhost:8000
 
-## Put it online with GitHub and Render
+## Put it online with GitHub Pages
 
-1. Create a new repository on GitHub and upload everything in this folder, with `index.html` at the top level.
-2. In Render, choose **New**, then **Static Site**, and select the repository.
-3. Leave **Build Command** empty and set **Publish Directory** to `.`
-4. Create the site and share its link.
+The site is published from the `main` branch: in the repository, **Settings**, then **Pages**, then **Deploy from a branch**, `main`, `/ (root)`.
 
-Render updates the site after every push. Anyone with the link can open it. Search engines are asked not to list it.
+Address: https://ahm-445.github.io/Stage2Ai/
+
+Every push to `main` updates the site after a minute or two. Anyone with the link can open it. Search engines are asked not to list it. The empty `.nojekyll` file tells GitHub to publish the files as they are.
 
 ## Change the content
 
