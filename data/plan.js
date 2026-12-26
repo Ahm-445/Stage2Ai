@@ -7,7 +7,6 @@
  *          { dl:"lesson path", d:"10 min" }         opens on DeepLearning.AI (sign-in needed there)
  *          null                                     notes only
  *   notes  "ml:5-6"    = ModfiyLec, pages 5 and 6         (pictures in notes/ml/)
- *          "d4:11-15"  = KAUST slides Day 4, 11 to 15     (pictures in slides/d4/)
  *          Several parts can be joined with a space: "ml:46-47 ml:60-61"
  *   "optional" lessons do not count in the progress. Leave the word out for normal lessons.
  *
@@ -45,8 +44,7 @@ window.PLAN = {
       ["y26", "Feature scaling, part 2", { yt: "gmJqLGrUscg", d: "7:35" }, "ml:13"],
       ["y28", "Choosing the learning rate", { yt: "P_9hNBVRldM", d: "6:07" }, "ml:14"],
       ["n2", "Preparing the data: EDA, missing values, encoding", null, "ml:14"],
-      ["y29", "Feature engineering", { yt: "ecOdZlY9jsQ", d: "3:05" }, "ml:15"],
-      ["y30", "Polynomial regression", { yt: "IFkRKJ5iBDE", d: "5:52" }, "ml:15-16"]
+      ["y29", "Feature engineering", { yt: "ecOdZlY9jsQ", d: "3:05" }, "ml:15-16"]
     ] },
     { id: "u5", title: "Logistic regression", topics: ["losses", "logistic"], labs: [], lessons: [
       ["y31", "Why we need classification", { yt: "p-ltr1C7u2o", d: "9:48" }, "ml:17"],
@@ -107,19 +105,6 @@ window.PLAN = {
       ["n12", "AdamW and the final choice", null, "ml:39"],
       ["b4", "Other layer types", { dl: "i5cjn/additional-layer-types" }, "ml:39"]
     ] },
-    { id: "u11", title: "Time series", topics: ["ts-basics", "ts-acf", "ts-arima", "ts-eval"], labs: [], lessons: [
-      ["s1", "What is a time series?", null, "d4:4-10"],
-      ["s2", "Lags and differencing", null, "d4:11-15"],
-      ["s3", "Stationarity", null, "d4:16-19"],
-      ["s4", "Smoothing and decomposition", null, "d4:20-21"],
-      ["s5", "ACF and PACF", null, "d4:22-33"],
-      ["s6", "AR, MA and ARIMA", null, "d4:34-42"],
-      ["s7", "The ARIMA workflow", null, "d4:43-52"],
-      ["s8", "Seasonal models", null, "d4:53-56"],
-      ["s9", "Splitting by time", null, "d4:57-61"],
-      ["s10", "ARIMAX, SARIMAX and CCF", null, "d4:62-73"],
-      ["s11", "Forecast metrics", null, "d4:74-83"]
-    ] },
     { id: "u12", title: "Unsupervised learning", topics: ["kmeans", "pca", "tsne", "autoencoders"], labs: [], lessons: [
       ["k1", "What is clustering?", { dl: "ci95w/what-is-clustering%3F" }, "ml:58"],
       ["k2", "K-Means intuition", { dl: "o2aux/k-means-intuition" }, "ml:58"],
@@ -131,24 +116,25 @@ window.PLAN = {
       ["k8", "PCA for pictures and compression", { dl: "hzouu/pca-and-data-visualization" }, "ml:62-63"],
       ["n14", "t-SNE", null, "ml:63"],
       ["n15", "Autoencoders", null, "ml:63-64"],
-      ["n16", "Industry use cases", null, "d5:35-44"],
       ["x1", "Course-only topics: ML projects and anomaly detection", null, "ml:46-47 ml:60-61", "optional"]
     ] },
-    { id: "u4", title: "Labs 1: pandas and scikit-learn", topics: ["numpy", "python"], labs: ["sk", "eda", "reg", "poly", "bin", "multi"], lessons: [
+    { id: "u4", title: "Labs 1: pandas and scikit-learn", topics: ["numpy", "python"], labs: ["sk", "eda", "reg", "bin", "multi"], lessons: [
       ["v1", "Pandas in 30 minutes", { yt: "EXIgjIBu4EU", d: "30:36" }, "", "optional"],
       ["v2", "Scikit-learn full crash course", { yt: "SIEaLBXr0rk", d: "1:33:56" }, "", "optional"]
     ] },
-    { id: "u10", title: "Labs 2: PyTorch, time series and clustering", topics: ["tensors", "training-code"], labs: ["torch", "tab", "img", "uns", "uni", "ts"], lessons: [
+    { id: "u10", title: "Labs 2: PyTorch, images and clustering", topics: ["tensors", "training-code"], labs: ["torch", "tab", "img", "uns"], lessons: [
       ["v3", "PyTorch crash course", { yt: "uq7sbUlIDR8", d: "32:30" }, "", "optional"]
-    ] }
+    ] },
+    { id: "u13", title: "KAUST exercises, Days 1 to 4", topics: [], labs: ["xpoke", "xmush", "xdiam", "xcifar"], lessons: [] }
   ],
-  // sheets = review sheet pages in ModfiyLec
+  // sheets = review sheet pages in ModfiyLec. sums = KAUST day summaries, s1 to s4 (pictures in notes/s1/ to notes/s4/)
   revision: [
-    { id: "r1", title: "Regression and classification", units: ["u1", "u2", "u3", "u5"], sheets: [10, 16, 24], practical: [] },
-    { id: "r2", title: "Overfitting, metrics, SVM and trees", units: ["u6", "u7"], sheets: [24, 49, 56], practical: [] },
-    { id: "r3", title: "Deep learning", units: ["u8", "u9"], sheets: [32, 41], practical: [] },
-    { id: "r4", title: "Time series and unsupervised learning", units: ["u11", "u12"], sheets: [64], practical: [] },
-    { id: "r5", title: "Practical: the 2024 exam and the labs", units: ["u4", "u10"], sheets: [], practical: ["q1", "q2", "q3"] }
+    { id: "r1", title: "Regression and classification", units: ["u1", "u2", "u3", "u5"], sheets: [10, 16, 24], sums: ["s1", "s2"], practical: [] },
+    { id: "r2", title: "Overfitting, regularization and metrics", units: ["u6"], sheets: [24, 49], sums: ["s1"], practical: [] },
+    { id: "r3", title: "SVM, trees and unsupervised learning", units: ["u7", "u12"], sheets: [56, 64], sums: ["s2", "s4"], practical: [] },
+    { id: "r4", title: "Deep learning", units: ["u8", "u9"], sheets: [32, 41], sums: ["s3"], practical: [] },
+    { id: "r5", title: "Practical: the 2024 exam, labs and exercises", units: ["u4", "u10", "u13"], sheets: [], sums: [], practical: ["q1", "q2", "q3"] }
   ],
-  noteNames: { ml: "ModfiyLec", d4: "KAUST slides, Day 4", d5: "KAUST slides, Day 5" }
+  noteNames: { ml: "ModfiyLec", s1: "Summary, Day 1", s2: "Summary, Day 2", s3: "Summary, Day 3", s4: "Summary, Day 4" },
+  sumPages: { s1: 6, s2: 8, s3: 5, s4: 6 }
 };

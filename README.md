@@ -25,20 +25,20 @@ Every push to `main` updates the site after a minute or two. Anyone with the lin
 | To change | Edit |
 |---|---|
 | Videos, notes and order of the days | `data/plan.js` |
-| Lab exercises | `data/labs.js` |
+| Labs and KAUST exercises | `data/labs.js` |
 | Past questions | `data/bank/` (same files as Study Question Bank, Stage 2) |
-| Time series practice questions | `data/time-series.js` |
 | Practical exams 1 to 3 | `data/practical-exams.js` |
 
 **Add a video.** In `data/plan.js`, replace `null` with `{ yt: "VIDEO_ID", d: "12:30" }`. For SVM, look for `"Support vector machines"`.
 
-**Notes.** The pages of ModfiyLec are pictures in `notes/ml/`, and `"ml:55"` means page 55. Time series uses the KAUST slides in `slides/d4/`, because ModfiyLec has no time series part. If you add one, save its pages as `65.webp` and so on, and change the `s1` to `s11` lessons.
+**Notes.** The pages of ModfiyLec are pictures in `notes/ml/`, and `"ml:55"` means page 55. The KAUST day summaries are in `notes/s1/` to `notes/s4/`.
 
 Lesson, question and lab ids must not change: progress is saved with them.
 
 ## Sources
 
-- Slides and labs: [KAUST Academy, Introduction to AI](https://github.com/KAUST-Academy/2026_YASERF_Introduction_to_AI), GPL-3.0
+- Labs, exercises and slides: [KAUST Academy, 2026 Introduction to AI](https://github.com/KAUST-Academy/2026_Introduction_To_AI), GPL-3.0
+- Day summaries: Hassan Mohammed Nasr, in the same repository
 - Videos: Machine Learning Specialization, Andrew Ng, DeepLearning.AI
 - Study notes (ModfiyLec): Samar
 - Library videos: Tech With Tim (pandas), NeuralNine (scikit-learn, PyTorch)

@@ -5,7 +5,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Classification: campus placement",
     "intro": "Predict whether a student is placed. The target is `status`. The data is loaded in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%202/Lab2_BinaryClassification.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_2/Day2_Lab2_BinaryClassification.ipynb",
     "steps": [
      {
       "task": "Map the target to 0 and 1. Drop `salary` and `sl_no`.",
@@ -75,7 +75,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Deep learning: weather type (PyTorch)",
     "intro": "Classify the weather into 4 classes. The encoded and scaled table is in `df`; the target is `Weather Type`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%203/Lab2_Tabular_With_Pytorch.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_3/Day3_Lab2_Tabular_With_Pytorch.ipynb",
     "steps": [
      {
       "task": "Split the data and turn it into tensors with the right types.",
@@ -140,72 +140,81 @@ window.PRACTICAL_EXAMS = [
     ]
    },
    {
-    "title": "Time series: CO2 with ARIMA",
-    "intro": "Forecast the last 20% of the `CO2` series in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%204/YASREF_Univariante_Gus_furance_Time_Series.ipynb",
+    "title": "Regression: used car prices",
+    "intro": "Predict `price`. The data is loaded in `df_cars`.",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_1/Day1_Lab2_EDA_DataPreprocessing.ipynb",
     "steps": [
      {
-      "task": "Plot the ACF.",
+      "task": "Keep the useful columns and drop rows without a price, year or odometer.",
       "keys": [
-       "plot_acf"
+       "dropna",
+       "subset"
       ],
-      "sol": "from statsmodels.graphics.tsaplots import plot_acf\n\nplt.figure()\nplot_acf(df[\"CO2\"], lags=40)\nplt.title(\"Autocorrelation of CO2\")\nplt.show()"
+      "sol": "# Select relevant columns, we do not select 'model' (too many unique values, too sparse and will hurt the model performance)\ncols = ['price', 'year', 'manufacturer', 'condition', 'cylinders', 'fuel', 'odometer', 'transmission', 'type']\ndf_clean = df_cars[cols].copy()\n\n# Drop rows where target (price) or key features are missing - can't predict without them\nprint(f\"Before: {df_clean.shape}\")\ndf_clean = df_clean.dropna(subset=['price', 'year', 'odometer'])\nprint(f\"After dropping missing price/year/odometer: {df_clean.shape}\")"
      },
      {
-      "task": "Plot the PACF. Say in a comment which p you would try.",
+      "task": "Fill the other missing values.",
       "keys": [
-       "plot_pacf"
+       "fillna"
       ],
-      "sol": "from statsmodels.graphics.tsaplots import plot_pacf\n\nplot_pacf(df[\"CO2\"], lags=30)\nplt.title(\"Partial Autocorrelation of CO2\")\nplt.show()"
+      "sol": "# Fill categorical columns with 'unknown' - missing likely means \"not specified\"\nfor col in ['manufacturer', 'condition', 'fuel', 'transmission', 'type']:\n    df_clean[col] = df_clean[col].fillna('unknown')\n\n# Fill cylinders with mode - discrete feature, mode is most representative\ndf_clean['cylinders'] = df_clean['cylinders'].fillna(df_clean['cylinders'].mode()[0])\n\nprint(\"Missing values remaining:\", df_clean.isnull().sum().sum())"
      },
      {
-      "task": "Split the series by time, 80% and 20%.",
+      "task": "Encode the categorical columns.",
       "keys": [
-       "iloc"
+       "LabelEncoder",
+       "fit_transform"
       ],
-      "sol": "def time_split(df, test_size=0.2):\n    df.index = pd.date_range(\"2026-01-01\", periods=len(df), freq=\"1s\")\n    n = len(df)\n    split = int((1 - test_size) * n)\n    return df.iloc[:split], df.iloc[split:]\n\ntrain, test = time_split(df)"
+      "sol": "# Encode categorical columns - converts text to integers\ncategorical_cols = ['manufacturer', 'condition', 'cylinders', 'fuel', 'transmission', 'type']\nfor col in categorical_cols:\n    le = LabelEncoder()\n    df_clean[col] = le.fit_transform(df_clean[col].astype(str))\n\ndf_clean.head()"
      },
      {
-      "task": "Fit an ARIMA model and make one-step predictions for the test part.",
+      "task": "Create X and y, then split them.",
       "keys": [
-       "ARIMA",
-       "order",
-       "fit"
+       "train_test_split"
       ],
-      "sol": "from statsmodels.tsa.arima.model import ARIMA\n\narima = ARIMA(\n    train[\"CO2\"],\n    order=(3, 0, 1),\n    trend=\"c\",\n    enforce_stationarity=False,\n    enforce_invertibility=False\n)\narima_fit = arima.fit()\n\nfit_ext = arima_fit.apply(df[\"CO2\"])\n\npred = fit_ext.get_prediction(start=int(0.8 * len(df)), end=len(df)-1, dynamic=False)\n\nyhat_arima = pred.predicted_mean.to_numpy()"
+      "sol": "# Define features (X) and target (y)\nfeature_cols = ['year', 'odometer', 'age', 'miles_per_year',\n                'manufacturer', 'condition', 'cylinders', 'fuel', 'transmission', 'type',\n             'age_x_miles_per_year']\nX = df_clean[feature_cols]\ny = df_clean['price']\n\n# Train-test split (80% train, 20% test)\nX_train, X_test, y_train, y_test = train_test_split(X, y, test_size=0.2, random_state=42)\nprint(f\"Train: {X_train.shape}, Test: {X_test.shape}\")"
      },
      {
-      "task": "Report the MAE.",
-      "keys": [
-       "mean_absolute_error"
-      ],
-      "sol": "from sklearn.metrics import mean_absolute_error\n\nmae = mean_absolute_error(test, yhat_arima)\nprint(f\"ARIMA(3,0,1) MAE: {mae:.4f}\")"
-     }
-    ]
-   },
-   {
-    "title": "Polynomial features and Ridge",
-    "bonus": 1,
-    "intro": "`X_train`, `X_test`, `y_train` and `y_test` are ready.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%202/chem_Polynomial_Regression_Regularization.ipynb",
-    "steps": [
-     {
-      "task": "Scale the features. Fit the scaler on the training set only.",
+      "task": "Scale the features. Fit on the training set only.",
       "keys": [
        "StandardScaler",
        "fit_transform",
        "transform"
       ],
-      "sol": "# Fit scaler on training data only\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)\n\nprint(\"Training set scaled:\")\nprint(f\"  Mean: {X_train_scaled.mean():.6f}\")\nprint(f\"  Std: {X_train_scaled.std():.6f}\")\n\nprint(\"\\nTest set scaled:\")\nprint(f\"  Mean: {X_test_scaled.mean():.6f}\")\nprint(f\"  Std: {X_test_scaled.std():.6f}\")"
+      "sol": "# Scale features - fit on train, transform both\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled = scaler.transform(X_test)\n\nprint(f\"\\nScaled ranges - Min: {X_train_scaled.min():.2f}, Max: {X_train_scaled.max():.2f}\")\npd.DataFrame(X_train_scaled, columns=X_train.columns).head(3)"
      },
      {
-      "task": "Create degree-2 features and compare Ridge for several values of alpha.",
+      "task": "Train a random forest regressor.",
       "keys": [
-       "PolynomialFeatures",
-       "Ridge",
-       "alpha"
+       "RandomForestRegressor",
+       "fit"
       ],
-      "sol": "# Create degree-2 polynomial features\npoly = PolynomialFeatures(degree=2, include_bias=False)\nX_train_poly = poly.fit_transform(X_train_scaled)\nX_test_poly = poly.transform(X_test_scaled)\n\nprint(f\"Polynomial features created: {X_train_poly.shape[1]}\")\nprint(\"\\nTesting different Ridge alpha values...\\n\")\n\n\n# Test different alpha values\nalphas = [0.001, 0.01, 0.1, 1, 10, 100, 1000]\nridge_results = []\n\nfor alpha in alphas:\n    # Train Ridge model\n    ridge_model = Ridge(alpha=alpha)\n    ridge_model.fit(X_train_poly, y_train)\n\n    # Predictions\n    y_train_pred = ridge_model.predict(X_train_poly)\n    y_test_pred = ridge_model.predict(X_test_poly)\n\n    # Metrics\n    train_mse = mean_squared_error(y_train, y_train_pred)\n    test_mse = mean_squared_error(y_test, y_test_pred)\n    train_r2 = r2_score(y_train, y_train_pred)\n    test_r2 = r2_score(y_test, y_test_pred)\n\n    ridge_results.append({\n        'alpha': alpha,\n        'train_mse': train_mse,\n        'test_mse': test_mse,\n        'train_r2': train_r2,\n        'test_r2': test_r2\n    })\n\n    print(f\"Alpha = {alpha:8.3f} | Train MSE: {train_mse:.4f} | Test MSE: {test_mse:.4f} | Gap: {(train_mse-test_mse):.4f}\")\n\nridge_df = pd.DataFrame(ridge_results)"
+      "sol": "# Train Random Forest Regressor\nmodel = RandomForestRegressor(n_estimators=100, max_depth=20, random_state=42, n_jobs=-1)\nmodel.fit(X_train_scaled, y_train)\nprint(\"Model trained!\")"
+     },
+     {
+      "task": "Report MAE and RMSE on the test set.",
+      "keys": [
+       "mean_absolute_error",
+       "sqrt"
+      ],
+      "sol": "# Predict and evaluate\ny_pred = model.predict(X_test_scaled)\n\nmae = mean_absolute_error(y_test, y_pred)\nrmse = np.sqrt(mean_squared_error(y_test, y_pred))\n\nprint(f\"MAE:  ${mae:,.2f}\")\nprint(f\"RMSE: ${rmse:,.2f}\")"
+     }
+    ]
+   },
+   {
+    "title": "Cross-validate the car price model",
+    "bonus": 1,
+    "intro": "Use the scaled training data and the forest from question 3.",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_1/Day1_Lab2_EDA_DataPreprocessing.ipynb",
+    "steps": [
+     {
+      "task": "Run 5-fold cross-validation and report the average MAE and RMSE.",
+      "keys": [
+       "KFold",
+       "split",
+       "mean"
+      ],
+      "sol": "kfold = KFold(n_splits=5, shuffle=True, random_state=42)\n\nmae_scores = []\nrmse_scores = []\n\nfor train_idx, val_idx in kfold.split(X_train_scaled):\n    X_fold_train, X_fold_val = X_train_scaled[train_idx], X_train_scaled[val_idx]\n    y_fold_train, y_fold_val = y_train.iloc[train_idx], y_train.iloc[val_idx]\n\n    # Train and predict\n    model.fit(X_fold_train, y_fold_train)\n    y_fold_pred = model.predict(X_fold_val)\n\n    # Calculate metrics\n    mae_scores.append(mean_absolute_error(y_fold_val, y_fold_pred))\n    rmse_scores.append(np.sqrt(mean_squared_error(y_fold_val, y_fold_pred)))\n\nmae_scores = np.array(mae_scores)\nrmse_scores = np.array(rmse_scores)\n\nprint(f\"5-Fold CV Results:\")\nprint(f\"MAE:  ${mae_scores.mean():,.2f}\")\nprint(f\"RMSE: ${rmse_scores.mean():,.2f}\")"
      }
     ]
    }
@@ -217,7 +226,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Regression: advertising and sales",
     "intro": "Predict `Sales` from the advertising budgets. The data is loaded in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%202/Lab1_Regression.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_2/Day2_Lab1_Regression.ipynb",
     "steps": [
      {
       "task": "Plot the distribution of the target.",
@@ -279,7 +288,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Deep learning: handwritten digits (PyTorch)",
     "intro": "Classify MNIST images (1×28×28) into 10 digits.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%205/Lab1_Images_with_PyTorch.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_4/Day4_Lab1_Images_with_PyTorch.ipynb",
     "steps": [
      {
       "task": "Load the training and test sets as tensors.",
@@ -353,7 +362,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Unsupervised learning: PCA and K-Means",
     "intro": "`X` holds 5,000 flattened digit images (784 columns). `y` is only for plots.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%205/Lab2_UnsupervisedLearning.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_4/Day4_Lab2_UnsupervisedLearning.ipynb",
     "steps": [
      {
       "task": "Fit a PCA and calculate the cumulative explained variance.",
@@ -404,35 +413,33 @@ window.PRACTICAL_EXAMS = [
     ]
    },
    {
-    "title": "Time series with SARIMA",
+    "title": "Softmax and cross-entropy from scratch",
     "bonus": 1,
-    "intro": "Forecast `CO2`. The data is loaded in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%204/YASREF_Gus_furance_Time_Series.ipynb",
+    "intro": "Use only NumPy.",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_2/Day2_Lab3_MultiClassClassification.ipynb",
     "steps": [
      {
-      "task": "Plot the ACF.",
+      "task": "Write a stable softmax function.",
       "keys": [
-       "plot_acf"
+       "exp",
+       "max"
       ],
-      "sol": "from statsmodels.graphics.tsaplots import plot_acf\n\nplt.figure()\nplot_acf(df[\"CO2\"], lags=40)  # set lags to whatever range you want, e.g. 1–40\nplt.title(\"Autocorrelation of CO2\")\nplt.show()"
+      "sol": "# The softmax function\ndef softmax(z):\n  z_shifted = z - np.max(z, axis=1, keepdims=True)\n  exp_z = np.exp(z_shifted)\n  return exp_z / np.sum(exp_z, axis=1, keepdims=True)"
      },
      {
-      "task": "Create the lag table and split it by time.",
+      "task": "Write the categorical cross-entropy loss.",
       "keys": [
-       "shift",
-       "dropna",
-       "iloc"
+       "clip",
+       "log"
       ],
-      "sol": "\ndf[\"GasRate_lag4\"] = df[\"InputGasRate\"].shift(4)\ndf[\"GasRate_lag5\"] = df[\"InputGasRate\"].shift(5)\ndf[\"GasRate_lag6\"] = df[\"InputGasRate\"].shift(6)\n\ndf[\"CO2_lag1\"] = df[\"CO2\"].shift(1)\ndf[\"CO2_lag2\"] = df[\"CO2\"].shift(2)\ndf[\"CO2_lag3\"] = df[\"CO2\"].shift(3)\ndf.head()\n\nlag_df = df.dropna()\n\nprint(\"Correlation between features: \")\nlag_df[[\n    \"InputGasRate\",\n\n    \"GasRate_lag4\",\n    \"GasRate_lag5\",\n    \"GasRate_lag6\",\n    \"CO2_lag1\",\n    \"CO2_lag2\",\n    \"CO2_lag3\",\n    \"CO2\"\n]].corr()\n\ndef time_split(df, test_size=0.2):\n    # Fake date but same sampling rate\n    df.index = pd.date_range(\"2026-01-01\", periods=len(df), freq=\"1s\")\n    n = len(df)\n    split = int((1 - test_size) * n)\n    return df.iloc[:split], df.iloc[split:]\n\ntrain, test = time_split(lag_df)\n\n# Array to save all results\nresults = []\n\nX_cols = [\n    \"InputGasRate\",\n    \"GasRate_lag4\",\n    \"GasRate_lag5\",\n    \"GasRate_lag6\",\n    \"CO2_lag1\",\n    \"CO2_lag2\",\n    \"CO2_lag3\",\n]\n\nX_train = train[X_cols]\ny_train = train[\"CO2\"].values\nX_test  = test[X_cols]\ny_test = test[\"CO2\"].values"
+      "sol": "# Categorical cross entropy loss function using NumPy\ndef categorical_cross_entropy(y, y_hat):\n  epsilon = 1e-15\n  y_hat = np.clip(y_hat, epsilon, 1 - epsilon)\n\n  loss = -np.mean(np.sum(y * np.log(y_hat), axis=1))\n  return loss"
      },
      {
-      "task": "Fit a SARIMA model with a season of 5 steps and evaluate it.",
+      "task": "Write a function that one-hot encodes the labels.",
       "keys": [
-       "SARIMAX",
-       "seasonal_order",
-       "fit"
+       "zeros"
       ],
-      "sol": "from sklearn.metrics import mean_absolute_error, mean_squared_error, mean_absolute_percentage_error\nimport numpy as np\n\ndef evaluate(y_true, y_pred, name):\n    y_true = np.array(y_true)\n    y_pred = np.array(y_pred)\n\n    # SMAPE needs custom implementation\n    smape = np.mean(2 * np.abs(y_pred - y_true) / (np.abs(y_true) + np.abs(y_pred))) * 100\n\n    return {\n        \"model\": name,\n        \"MAE\": mean_absolute_error(y_true, y_pred),\n        \"RMSE\": np.sqrt(mean_squared_error(y_true, y_pred)),\n        \"MAPE\": mean_absolute_percentage_error(y_true, y_pred) * 100,  # sklearn returns decimal, multiply by 100 for percentage\n        \"SMAPE\": smape\n    }\n\n# ------------------------------------------------------------\n# B) SARIMA\n# ------------------------------------------------------------\nfrom statsmodels.tsa.statespace.sarimax import SARIMAX\n\nsarima = SARIMAX(\n    y_train,\n    order=(2, 0, 1),\n    seasonal_order=(1, 0, 1, 5),\n    trend=\"c\",\n    enforce_stationarity=False,\n    enforce_invertibility=False\n)\nsarima_fit = sarima.fit(disp=False)\n\n# 2) Apply fixed params to FULL series (no refit)\nsarima_fit_ext = sarima_fit.apply(lag_df[\"CO2\"])\n\n# 3) One-step-ahead predictions on the test window (uses true past observations)\npred = sarima_fit_ext.get_prediction(start=int(0.8 * len(lag_df)), end=len(lag_df[\"CO2\"])-1, dynamic=False)\n\nyhat_sarima = pred.predicted_mean.to_numpy()\n\n# 4) Evaluate\nresults.append(evaluate(y_test, yhat_sarima, \"SARIMA(2,0,1)x(1,0,1,5) - 1step\"))"
+      "sol": "def one_hot_encode(y, num_classes):\n    y = np.array(y)\n    m = len(y)\n    # 1. Create a grid of all zeros (num_samples, num_classes)\n    one_hot = np.zeros((m, num_classes))\n\n    # 2. Go through each sample one by one\n    for i in range(m):\n        # Identify which class this sample belongs to\n        class_label = int(y[i])\n\n        # In this row (i), set the specific class column to 1\n        one_hot[i, class_label] = 1\n\n    return one_hot"
      }
     ]
    }
@@ -444,7 +451,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Multi-class classification: air quality",
     "intro": "Predict `Air Quality` (4 classes). The data is loaded in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%202/Lab3_MultiClassClassification.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_2/Day2_Lab3_MultiClassClassification.ipynb",
     "steps": [
      {
       "task": "Check the target for imbalance.",
@@ -499,7 +506,7 @@ window.PRACTICAL_EXAMS = [
    {
     "title": "Deep learning: autoencoder (PyTorch)",
     "intro": "Compress MNIST images to 32 numbers and rebuild them.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%205/Lab2_UnsupervisedLearning.ipynb",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_4/Day4_Lab2_UnsupervisedLearning.ipynb",
     "steps": [
      {
       "task": "Write an autoencoder with a 32-number bottleneck.",
@@ -547,90 +554,66 @@ window.PRACTICAL_EXAMS = [
     ]
    },
    {
-    "title": "Time series: CO2 with lags and extra inputs",
-    "intro": "Forecast `CO2` from its own past and from `InputGasRate`. The data is loaded in `df`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%204/YASREF_Gus_furance_Time_Series.ipynb",
+    "title": "Logistic regression from scratch",
+    "intro": "Use only NumPy for the model. `X` and `y` are ready: scaled features and a target of 0 and 1.",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_2/Day2_Lab2_BinaryClassification.ipynb",
     "steps": [
      {
-      "task": "Create lags 4, 5, 6 of the gas rate and lags 1, 2, 3 of CO2.",
+      "task": "Write the sigmoid function.",
       "keys": [
-       "shift"
+       "exp"
       ],
-      "sol": "\ndf[\"GasRate_lag4\"] = df[\"InputGasRate\"].shift(4)\ndf[\"GasRate_lag5\"] = df[\"InputGasRate\"].shift(5)\ndf[\"GasRate_lag6\"] = df[\"InputGasRate\"].shift(6)\n\ndf[\"CO2_lag1\"] = df[\"CO2\"].shift(1)\ndf[\"CO2_lag2\"] = df[\"CO2\"].shift(2)\ndf[\"CO2_lag3\"] = df[\"CO2\"].shift(3)\ndf.head()"
+      "sol": "# sigmoid in NumPy\ndef sigmoid(z):\n  return 1 / (1 + np.exp(-z))"
      },
      {
-      "task": "Drop the rows without a complete past, then split by time.",
+      "task": "Write the binary cross-entropy loss.",
       "keys": [
-       "dropna",
-       "iloc"
+       "clip",
+       "log"
       ],
-      "sol": "lag_df = df.dropna()\n\nprint(\"Correlation between features: \")\nlag_df[[\n    \"InputGasRate\",\n\n    \"GasRate_lag4\",\n    \"GasRate_lag5\",\n    \"GasRate_lag6\",\n    \"CO2_lag1\",\n    \"CO2_lag2\",\n    \"CO2_lag3\",\n    \"CO2\"\n]].corr()\n\ndef time_split(df, test_size=0.2):\n    # Fake date but same sampling rate\n    df.index = pd.date_range(\"2026-01-01\", periods=len(df), freq=\"1s\")\n    n = len(df)\n    split = int((1 - test_size) * n)\n    return df.iloc[:split], df.iloc[split:]\n\ntrain, test = time_split(lag_df)\n\n# Array to save all results\nresults = []\n\nX_cols = [\n    \"InputGasRate\",\n    \"GasRate_lag4\",\n    \"GasRate_lag5\",\n    \"GasRate_lag6\",\n    \"CO2_lag1\",\n    \"CO2_lag2\",\n    \"CO2_lag3\",\n]\n\nX_train = train[X_cols]\ny_train = train[\"CO2\"].values\nX_test  = test[X_cols]\ny_test = test[\"CO2\"].values"
+      "sol": "# BCE in NumPy\ndef binary_cross_entropy(y, y_hat):\n  epsilon = 1e-15  # Very small number to prevent log(0)\n  y_hat = np.clip(y_hat, epsilon, 1 - epsilon) # np.clip(value, min, max)\n\n  loss = -1/len(y) * np.sum(y * np.log(y_hat) + (1 - y) * np.log(1 - y_hat))\n  return loss"
      },
      {
-      "task": "Write a function that returns MAE, RMSE, MAPE and SMAPE.",
+      "task": "Write gradient descent. Return the weights and the losses.",
       "keys": [
-       "mean_absolute_error",
-       "sqrt"
+       "dot",
+       "learning_rate"
       ],
-      "sol": "from sklearn.metrics import mean_absolute_error, mean_squared_error, mean_absolute_percentage_error\nimport numpy as np\n\ndef evaluate(y_true, y_pred, name):\n    y_true = np.array(y_true)\n    y_pred = np.array(y_pred)\n\n    # SMAPE needs custom implementation\n    smape = np.mean(2 * np.abs(y_pred - y_true) / (np.abs(y_true) + np.abs(y_pred))) * 100\n\n    return {\n        \"model\": name,\n        \"MAE\": mean_absolute_error(y_true, y_pred),\n        \"RMSE\": np.sqrt(mean_squared_error(y_true, y_pred)),\n        \"MAPE\": mean_absolute_percentage_error(y_true, y_pred) * 100,  # sklearn returns decimal, multiply by 100 for percentage\n        \"SMAPE\": smape\n    }"
+      "sol": "def gradient_descent(X, y, learning_rate, n_iters=500):\n  m, n = X.shape # m rows, n columns (dimensions)\n  theta = np.zeros(n) # initialize a zeros weight vector with n dimensions\n  losses = []\n\n  for _ in tqdm(range(n_iters), desc=\"Training Logistic Regression\"):\n    z = np.dot(X, theta)\n    y_hat = sigmoid(z)\n    gradient = np.dot(X.T, (y_hat - y)) / m\n    theta -= learning_rate * gradient\n\n    loss = binary_cross_entropy(y, y_hat)\n    losses.append(loss)\n\n  return theta, losses"
      },
      {
-      "task": "Evaluate the naive baseline: the last CO2 value.",
+      "task": "Train and validate it with stratified folds. Report accuracy, precision, recall and F1.",
       "keys": [
-       "CO2_lag1"
+       "StratifiedKFold",
+       "sigmoid",
+       "f1_score"
       ],
-      "sol": "# Baseline is the t-1 value, which is hard to beat!\nyhat_naive = test[\"CO2_lag1\"].values\n\nresults.append(evaluate(y_test, yhat_naive, \"Baseline: CO2(t-1)\"))"
-     },
-     {
-      "task": "Train a linear regression and a random forest on the lags.",
-      "keys": [
-       "fit",
-       "predict"
-      ],
-      "sol": "from sklearn.linear_model import LinearRegression\n\nlr = LinearRegression()\nlr.fit(X_train, y_train)\n\nyhat_lr = lr.predict(X_test)\nresults.append(evaluate(y_test, yhat_lr, \"Linear Regression\"))\n\nfrom sklearn.ensemble import RandomForestRegressor\n\nrf = RandomForestRegressor(\n    n_estimators=500,\n    max_depth=None,\n    min_samples_leaf=2,\n    random_state=42,\n    n_jobs=-1\n)\nrf.fit(X_train, y_train)\n\nyhat_rf = rf.predict(X_test)\nresults.append(evaluate(y_test, yhat_rf, \"Random Forest\"))"
-     },
-     {
-      "task": "Fit a SARIMAX model with the gas rate as extra input.",
-      "keys": [
-       "SARIMAX",
-       "exog",
-       "order"
-      ],
-      "sol": "# ------------------------------------------------------------\n# C) SARIMAX with Exogenous Variables (1-step prediction, no leakage)\n# ------------------------------------------------------------\nfrom statsmodels.tsa.statespace.sarimax import SARIMAX\n\nexog_cols = [\n    \"InputGasRate\",\n    \"GasRate_lag4\",\n    \"GasRate_lag5\",\n    \"GasRate_lag6\",\n]\nexog = lag_df[exog_cols]\n\nsplit = int(0.8 * len(lag_df))\n\n# 1) Fit ONLY on train\nsarimax = SARIMAX(\n    y_train,\n    exog=exog.iloc[:split],\n    order=(2, 0, 1),\n    seasonal_order=(1, 0, 1, 10),\n    trend=\"c\",\n    enforce_stationarity=False,\n    enforce_invertibility=False\n)\nsarimax_fit = sarimax.fit(disp=False)\n\n# 2) Apply fixed params to FULL series (no refit) + FULL exog\nsarimax_fit_ext = sarimax_fit.apply(endog=lag_df[\"CO2\"], exog=exog)\n\n# 3) One-step-ahead predictions on test window (uses true past y)\npred = sarimax_fit_ext.get_prediction(\n    start=split,\n    end=len(lag_df[\"CO2\"]) - 1,\n    dynamic=False\n)\n\nyhat_sarimax = pred.predicted_mean.to_numpy()\n\n# 4) Evaluate\nresults.append(evaluate(y_test, yhat_sarimax, \"SARIMAX(2,0,1)x(1,0,1,10) + exog - 1step\"))"
+      "sol": "from sklearn.model_selection import StratifiedKFold\nfrom sklearn.metrics import accuracy_score, precision_score, recall_score, f1_score\n\nn_splits = 5 # K=5 Folds\n\n# Stratified 5-Fold Cross-Validation, shuffled\nskf = StratifiedKFold(n_splits=n_splits, shuffle=True, random_state=42)\n\nfor fold_idx, (train_index, test_index) in enumerate(skf.split(X, y)):\n    print(f\"\\nFold {fold_idx + 1}/{n_splits}\")\n\n    X_train, X_test = X.iloc[train_index], X.iloc[test_index]\n    y_train, y_test = y.iloc[train_index], y.iloc[test_index]\n\n    # Train\n    theta, losses = gradient_descent(X_train, y_train, learning_rate=0.5, n_iters=500)\n\n    # Validate\n    y_pred_proba = sigmoid(np.dot(X_test, theta))\n    y_pred = (y_pred_proba >= 0.5).astype(int)\n\n    # Calculate evaluation metrics\n    accuracy = accuracy_score(y_test, y_pred)\n    precision = precision_score(y_test, y_pred, zero_division=0)\n    recall = recall_score(y_test, y_pred, zero_division=0)\n    f1 = f1_score(y_test, y_pred, zero_division=0)\n\n    # Store results\n    lr_losses.append(losses)\n    lr_accuracy.append(accuracy)\n    lr_precision.append(precision)\n    lr_recall.append(recall)\n    lr_f1.append(f1)"
      }
     ]
    },
    {
-    "title": "Tune XGBoost with grid search",
+    "title": "Save and load a PyTorch model",
     "bonus": 1,
-    "intro": "Predict `Class`. The file is `qsar-biodeg.csv`.",
-    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/Day%202/Extra_chem_hidden_features_Logistic_Regression.ipynb",
+    "intro": "Use the trained weather model from the lab.",
+    "colab": "https://colab.research.google.com/github/KAUST-Academy/2026_Introduction_To_AI/blob/main/Labs/Day_3/Day3_Lab2_Tabular_With_Pytorch.ipynb",
     "steps": [
      {
-      "task": "Load the data, map the target to 0 and 1, split and scale.",
+      "task": "Save the weights of the model.",
       "keys": [
-       "map",
-       "train_test_split",
-       "stratify"
+       "save",
+       "state_dict"
       ],
-      "sol": "# Load dataset\ndf = pd.read_csv(os.path.join(path, 'qsar-biodeg.csv'))\n\n# Map: 1 → NRB (0), 2 → RB (1)\ndf['Class'] = df['Class'].map({1: 0, 2: 1})\n\n# Split features and labels\nX = df.drop('Class', axis=1)\ny = df['Class']\n\n# Split into train/test sets (stratify to preserve class ratio)\nX_train, X_test, y_train, y_test = train_test_split(\n    X, y, test_size=0.2, stratify=y, random_state=42\n)\n\n# Scale numerical features (fit on train only)\nscaler = StandardScaler()\nX_train_scaled = scaler.fit_transform(X_train)\nX_test_scaled  = scaler.transform(X_test)\n\n# Convert back to DataFrames (optional for exploration)\nX_train_scaled = pd.DataFrame(X_train_scaled, columns=X.columns)\nX_test_scaled  = pd.DataFrame(X_test_scaled, columns=X.columns)\n\nprint(\"Train shape:\", X_train_scaled.shape, \"Test shape:\", X_test_scaled.shape)"
+      "sol": "# Save the trained model parameters\ntorch.save(model.state_dict(), \"weather_nn4layer.pth\")\n\nprint(\"Model saved successfully!\")"
      },
      {
-      "task": "Tune an XGBoost classifier with GridSearchCV. Use F1.",
+      "task": "Build the model again, load the weights and prepare it for predictions.",
       "keys": [
-       "GridSearchCV",
-       "param_grid",
-       "scoring"
+       "load_state_dict",
+       "load",
+       "eval"
       ],
-      "sol": "# Hyperparameter tuning for XGBoost with GridSearchCV\n\n# class imbalance ratio: (#NRB / #RB)\npos_weight = (y_train == 0).sum() / (y_train == 1).sum()\nprint(\"scale_pos_weight =\", pos_weight)\n\nxgb_base = XGBClassifier(\n    random_state=42,\n    n_jobs=-1,\n    eval_metric='logloss',\n    tree_method='hist',\n    scale_pos_weight=pos_weight  # keep fixed during search\n)\n\nparam_grid = {\n    \"n_estimators\":    [200, 400],\n    \"max_depth\":       [3, 4],\n    \"learning_rate\":   [0.05, 0.1],\n    \"subsample\":       [0.8, 1.0],\n    \"colsample_bytree\":[0.8, 1.0],\n    \"reg_lambda\":      [1.0, 2.0]   # L2 regularization on weights\n}\n\n# We'll optimize for F1 because it balances precision and recall for RB (class 1)\ngrid = GridSearchCV(\n    estimator=xgb_base,\n    param_grid=param_grid,\n    scoring=\"f1\",         # metric to maximize\n    cv=3,                 # 5-fold cross-validation on the training set\n    verbose=1\n)\n\ngrid.fit(X_train, y_train)\n\nprint(\"Best params:\")\nprint(grid.best_params_)\nprint(\"Best cross-val F1:\", grid.best_score_)"
-     },
-     {
-      "task": "Evaluate the best model on the test set.",
-      "keys": [
-       "best_estimator_",
-       "predict"
-      ],
-      "sol": "# Train best XGBoost on full training set, evaluate on test set\n\nbest_xgb = grid.best_estimator_\nbest_xgb.fit(X_train, y_train)\n\ny_pred_xgb_best = best_xgb.predict(X_test)\n\nfig, ax = plt.subplots(1,1, figsize=(5,4))\nxgb_best_results = evaluate_model(\"XGBoost (Tuned)\", y_test, y_pred_xgb_best, ax=ax)\nplt.tight_layout()\nplt.show()\n\nprint(\"Summary of tuned model metrics:\")\nprint(pd.DataFrame([xgb_best_results]))"
+      "sol": "# Recreate the model architecture\nmodel = NN4Layer(input_dim, hidden_dim, output_dim)\n# Load saved parameters\nmodel.load_state_dict(torch.load(\"weather_nn4layer.pth\"))\n# Set model to evaluation mode\nmodel.eval()\nprint(\"Model loaded successfully!\")"
      }
     ]
    }

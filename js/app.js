@@ -5,6 +5,14 @@ const KEY = "stage2study.v1";
 const fresh = () => ({ name: "", start: "", done: {}, ans: {}, labs: {}, prac: {}, exams: {}, history: [], ar: false });
 let st = fresh();
 try { st = Object.assign(fresh(), JSON.parse(localStorage.getItem(KEY) || "{}")); } catch (e) {}
+/* Content v3 (KAUST 2026_Introduction_To_AI): questions and tasks that no longer exist leave the saved exams. */
+function upgrade() {
+  if (st.v === 3) return;
+  Object.keys(st.exams).forEach(k => { const x = st.exams[k];
+    if (x.k === "t") { x.qs = x.qs.filter(id => Q[id]); Object.keys(x.a).forEach(id => { if (!Q[id]) delete x.a[id]; }); x.cur = Math.min(x.cur, Math.max(0, x.qs.length - 1)); }
+    else [x.code, x.self].forEach(o => Object.keys(o || {}).forEach(c => { const q = +c.split(".")[0]; if (q === 3 || (q === 2 && k !== "p2")) delete o[c]; })); });
+  st.v = 3; save();
+}
 let warned = false;
 function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { if (!warned) { warned = true; toast("This browser is not saving. Turn off private mode."); } } }
 
@@ -63,10 +71,11 @@ function editor(ta) {   // Tab indents; press Escape first to leave the editor w
 }
 
 /* ---------- questions ---------- */
-const BANKS = ["ml-foundations", "ml-algorithms", "deep-learning", "time-series", "unsupervised-learning", "ai-labs"];
-const BANKNAME = { "ml-foundations": "Machine learning foundations", "ml-algorithms": "Machine learning algorithms", "deep-learning": "Deep learning", "time-series": "Time series", "unsupervised-learning": "Unsupervised learning", "ai-labs": "NumPy and PyTorch" };
+const BANKS = ["ml-foundations", "ml-algorithms", "deep-learning", "unsupervised-learning", "ai-labs"];
+const BANKNAME = { "ml-foundations": "Machine learning foundations", "ml-algorithms": "Machine learning algorithms", "deep-learning": "Deep learning", "unsupervised-learning": "Unsupervised learning", "ai-labs": "NumPy and PyTorch" };
 const Q = {}, ALL = [], TOPIC = {};
 BANKS.forEach(b => { const s = window.QUESTION_BANK[b]; s.topics.forEach(t => TOPIC[t.id] = t.title); s.questions.forEach(q => { q.bank = b; Q[q.id] = q; ALL.push(q); }); });
+upgrade();
 const byTopics = ts => ts.flatMap(t => ALL.filter(q => q.topic === t));
 const UNIT = Object.fromEntries(P.study.map(u => [u.id, u])), REV = Object.fromEntries(P.revision.map(r => [r.id, r]));
 const revTopics = r => r.units.flatMap(u => UNIT[u].topics);
@@ -94,7 +103,7 @@ function tasksOf(it) {
   if (it.lessons) {
     const must = core(it), d = doneIn(it), next = must.find(l => !st.done[l[0]]) || must[0], q = quick(it), vids = must.some(l => l[2]);
     return (must.length ? [{ t: `${vids ? "Videos and notes" : "Notes"}: ${it.title} (${d} of ${must.length})`, h: `#/study/${it.id}/${next[0]}`, on: d === must.length }] : [])
-      .concat(it.labs.map(i => ({ t: "Lab: " + LAB[i].title, h: "#/lab/" + i, on: labFull(LAB[i]) })), [{ t: `Quick check, ${q.length} questions`, h: "#/quiz/" + it.id, on: answered(q) === q.length }], it.lessons.filter(l => l[4]).map(l => ({ t: "Optional: " + l[1], h: `#/study/${it.id}/${l[0]}`, on: !!st.done[l[0]], opt: true })));
+      .concat(it.labs.map(i => ({ t: (LAB[i].exr ? "Exercise: " : "Lab: ") + LAB[i].title, h: "#/lab/" + i, on: labFull(LAB[i]) })), q.length ? [{ t: `Quick check, ${q.length} questions`, h: "#/quiz/" + it.id, on: answered(q) === q.length }] : [], it.lessons.filter(l => l[4]).map(l => ({ t: "Optional: " + l[1], h: `#/study/${it.id}/${l[0]}`, on: !!st.done[l[0]], opt: true })));
   }
   if (it.units) { const ids = byTopics(revTopics(it)).map(q => q.id);
     return [{ t: `${it.title}: notes and ${ids.length} questions`, h: "#/revision/" + it.id, on: answered(ids) === ids.length }].concat(it.practical.map(p => { const q = prac(p); return { t: "2024 practical: " + q.short.replace(/^Q\d · /, ""), h: "#/practical/" + p, on: q.steps.every(s => st.prac[p + ":" + s.id]) }; })); }
@@ -126,7 +135,7 @@ function vPlan() {
   const idx = pl.days.findIndex(d => d.date === t), cur = idx >= 0 ? pl.days[idx] : t < pl.days[0].date ? pl.days[0] : pl.days[pl.n - 1];
   const tasks = cur.items.flatMap(tasksOf), next = tasks.find(x => !x.on && !x.opt), late = pl.days.filter(d => d.date < cur.date && d.items.some(i => !allDone(tasksOf(i)))), m = missed();
   const link = it => it.lessons ? "#/day/" + it.id : it.units ? "#/revision/" + it.id : "#/exams";
-  const sub = it => it.lessons ? it.labs.length ? it.labs.length + " labs, " + it.lessons.length + (it.lessons.length > 1 ? " optional videos" : " optional video") : (n => n ? n + " videos and notes" : "Notes")(core(it).filter(l => l[2]).length) : it.units ? (it.practical.length ? "Write the code, then compare" : "Notes, then past questions") : "Theory and practical";
+  const sub = it => it.lessons ? it.labs.length ? it.labs.length + (LAB[it.labs[0]].exr ? " exercises with solutions" : " labs") + (it.lessons.length ? ", " + it.lessons.length + (it.lessons.length > 1 ? " optional videos" : " optional video") : "") : (n => n ? n + " videos and notes" : "Notes")(core(it).filter(l => l[2]).length) : it.units ? (it.practical.length ? "Write the code, then compare" : "Notes, then past questions") : "Theory and practical";
   const phase = (k, name, ci) => { const ds = pl.days.filter(d => d.kind === k); return `<section class="phase" style="--c:${PCOL[k]};--ci:${ci}"><h2>${name}, ${ds.length} ${ds.length > 1 ? "days" : "day"}</h2>${ds.map(d => d.items.map((it, i) => { const ts = tasksOf(it); return `<a class="day ${d.date === t ? "now" : ""}" href="${link(it)}"><span class="d">${i ? "" : nice(d.date)}</span><span class="m"><b>${esc(it.title)}</b><small>${esc(sub(it))}</small></span>${tick(allDone(ts))}</a>`; }).join("")).join("")}</section>`; };
   app.innerHTML = `<div class="wrap stack" style="gap:34px"><div class="cols" style="align-items:center"><div style="flex:1.5 1 440px"><p class="muted">Hello, ${esc(st.name)}</p><h1>${left > 1 ? left + " days to the exam" : left === 1 ? "The exam is tomorrow" : left === 0 ? "The exam is today. Good luck!" : "The exam has passed"}</h1>${curve(pl, { h: 205, now: true })}</div>
   <section class="today" style="flex:1 1 340px"><h2>${cur.date === t ? "Today" : nice(cur.date, 1)}</h2>${tasks.map(x => `<a class="task" href="${x.h}">${tick(x.on)}<span>${esc(x.t)}</span></a>`).join("")}${m.length ? `<a class="task" href="#/quiz/missed">${tick(false)}<span>Try ${m.length} missed ${m.length > 1 ? "questions" : "question"} again</span></a>` : ""}<a class="btn amber" href="${next ? next.h : "#/labs"}">${next ? "Start studying" : "Day done. Look at the labs"}</a>${late.length ? `<p class="muted" style="margin-top:10px">${late.length} earlier ${late.length > 1 ? "days are" : "day is"} not finished: <a style="color:#f0c06a" href="${link(late[0].items.find(i => !allDone(tasksOf(i))))}">${nice(late[0].date)}</a></p>` : ""}</section></div>
@@ -134,15 +143,15 @@ function vPlan() {
 }
 function vDay(id) {
   const u = UNIT[id]; if (!u) return vLost();
-  app.innerHTML = `<div class="wrap stack"><h1>${esc(u.title)}</h1><div class="list">${tasksOf(u).map(x => `<a class="item" href="${x.h}">${tick(x.on)}<b class="g">${esc(x.t)}</b></a>`).join("")}</div><h2 style="margin-top:12px">Lessons</h2>${lessonList(u)}</div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>${esc(u.title)}</h1><div class="list">${tasksOf(u).map(x => `<a class="item" href="${x.h}">${tick(x.on)}<b class="g">${esc(x.t)}</b></a>`).join("")}</div>${u.lessons.length ? `<h2 style="margin-top:12px">Lessons</h2>${lessonList(u)}` : ""}</div>`;
 }
 const lessonList = (u, cur) => `<ul class="lessons">${u.lessons.map(l => `<li><a href="#/study/${u.id}/${l[0]}" ${l[0] === cur ? 'aria-current="page"' : ""} data-l="${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}</span><span class="d">${l[4] ? "Optional" + (l[2] ? ", " + l[2].d : "") : l[2] ? l[2].d || "Video" : "Notes"}</span></a></li>`).join("")}</ul>`;
 function vStudyHome() {
-  app.innerHTML = `<div class="wrap stack"><h1>Study</h1><div class="list">${P.study.map(u => { const m = core(u), d = doneIn(u); return m.length ? `<a class="item" href="#/study/${u.id}/${(m.find(l => !st.done[l[0]]) || m[0])[0]}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${d} of ${m.length} lessons</span>${bar(d, m.length)}</a>` : `<a class="item" href="#/day/${u.id}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${u.labs.length} labs</span></a>`; }).join("")}</div></div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Study</h1><div class="list">${P.study.map(u => { const m = core(u), d = doneIn(u); return m.length ? `<a class="item" href="#/study/${u.id}/${(m.find(l => !st.done[l[0]]) || m[0])[0]}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${d} of ${m.length} lessons</span>${bar(d, m.length)}</a>` : `<a class="item" href="#/day/${u.id}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${u.labs.length} ${LAB[u.labs[0]].exr ? "exercises" : "labs"}</span></a>`; }).join("")}</div></div>`;
 }
 function pagesOf(s) { return s.split(" ").filter(Boolean).flatMap(p => { const [w, r] = p.split(":"), [a, b] = r.split("-").map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => [w, a + i]); }); }
-const pageSrc = ([w, n]) => (/^d\d$/.test(w) ? "slides/" : "notes/") + w + "/" + n + ".webp";
-const figs = s => pagesOf(s).map(p => `<figure><img loading="lazy" width="${/^d\d$/.test(p[0]) ? "1200" : "1300"}" height="${/^d\d$/.test(p[0]) ? "900" : "1840"}" src="${pageSrc(p)}" alt="${P.noteNames[p[0]]}, page ${p[1]}"><figcaption>${P.noteNames[p[0]]}, page ${p[1]}. <a href="${pageSrc(p)}" target="_blank" rel="noopener">Open larger</a></figcaption></figure>`).join("");
+const pageSrc = ([w, n]) => "notes/" + w + "/" + n + ".webp";
+const figs = s => pagesOf(s).map(p => `<figure><img loading="lazy" width="1300" height="${p[0] === "ml" ? 1840 : 732}" src="${pageSrc(p)}" alt="${P.noteNames[p[0]]}, page ${p[1]}"><figcaption>${P.noteNames[p[0]]}, page ${p[1]}. <a href="${pageSrc(p)}" target="_blank" rel="noopener">Open larger</a></figcaption></figure>`).join("");
 function vStudy(uid, lid) {
   const u = UNIT[uid]; if (!u) return vLost();
   const i = Math.max(0, u.lessons.findIndex(l => l[0] === lid)), [id, title, v, notes] = u.lessons[i], nx = u.lessons[i + 1];
@@ -156,8 +165,8 @@ function vStudy(uid, lid) {
 
 /* ---------- labs ---------- */
 function vLabs() {
-  const extra = ["Day 1/Chem_Linear_Regression", "Day 2/Extra_chem_hidden_features_Logistic_Regression", "Day 3/Extra_solubility_Introduction_to_Neural_Networks", "Day 3/Extra_Solubility_Neural_Networks_Pytorch"], root = "https://colab.research.google.com/github/KAUST-Academy/2026_YASERF_Introduction_to_AI/blob/main/Labs/";
-  app.innerHTML = `<div class="wrap stack"><h1>Labs</h1><p>Learn the steps and the key words of each lab, then change the code as you will in the exam.</p><div class="note"><b>Finish the theory first.</b> The practical part counts for much less than the theory, and the labs apply what the theory explains. The main libraries are pandas, scikit-learn and PyTorch.<br>Optional videos: ${P.study.flatMap(u => u.lessons.filter(l => l[4] && l[2]).map(l => `<a href="#/study/${u.id}/${l[0]}">${esc(l[1])}</a>`)).join(", ")}</div><div class="list">${LABS.map(l => { const [a, b] = labCount(l); return `<a class="item" href="#/lab/${l.id}">${tick(a >= b)}<span class="g"><b>${esc(l.title)}</b></span><span class="muted">Day ${l.day}, ${a} of ${b} done</span>${bar(a, b)}</a>`; }).join("")}</div><h2 style="margin-top:14px">Extra labs, in Colab only</h2><ul style="margin:0;padding-left:22px">${extra.map(e => `<li><a target="_blank" rel="noopener" href="${root + e.split("/").map(encodeURIComponent).join("/")}.ipynb">${esc(e.split("/")[1].replace(/_/g, " "))}</a></li>`).join("")}</ul></div>`;
+  const rows = x => `<div class="list">${LABS.filter(l => !!l.exr === x).map(l => { const [a, b] = labCount(l); return `<a class="item" href="#/lab/${l.id}">${tick(a >= b)}<span class="g"><b>${esc(l.title)}</b></span><span class="muted">Day ${l.day}, ${a} of ${b} done</span>${bar(a, b)}</a>`; }).join("")}</div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Labs</h1><p>Learn the steps and the key words of each lab, then change the code as you will in the exam.</p><div class="note"><b>Finish the theory first.</b> The practical part counts for much less than the theory, and the labs apply what the theory explains. The main libraries are pandas, scikit-learn and PyTorch.<br>Optional videos: ${P.study.flatMap(u => u.lessons.filter(l => l[4] && l[2]).map(l => `<a href="#/study/${u.id}/${l[0]}">${esc(l[1])}</a>`)).join(", ")}</div>${rows(false)}<h2 style="margin-top:14px">KAUST exercises</h2><p>One for each day. KAUST gives them with gaps to fill, so they are good practice for the practical exam.</p>${rows(true)}</div>`;
 }
 const codeNorm = s => s.split("\n").map(x => x.replace(/(^|\s)#.*$/, "")).join("\n").replace(/"/g, "'").replace(/[ \t]+/g, "");
 const passes = (c, code) => { const n = codeNorm(code); return c.must.every(r => new RegExp(r).test(n)) && !(c.not || []).some(r => new RegExp(r).test(n)); };
@@ -166,7 +175,7 @@ function vLab(id) {
   const S = st.labs[id] = Object.assign({ ex: {}, ch: {} }, st.labs[id]);
   let mode = exDone(l) < l.ex.length ? 0 : !S.order ? 1 : 2, i = Math.max(0, l.ex.findIndex((_, k) => !S.ex[k])), c = Math.max(0, l.ch.findIndex((_, k) => !S.ch[k]));
   const allG = [...new Set(l.ex.flatMap(e => e.gaps))];
-  app.innerHTML = `<div class="wrap stack"><div class="row"><div style="flex:1 1 400px"><h1>${esc(l.title)}</h1><p class="muted">Day ${l.day} lab. The code comes from the KAUST notebook.</p></div><a target="_blank" rel="noopener" href="${l.colab}">Open the full lab in Colab</a></div><div class="tabs">${["1. Fill in the key words", "2. Order the steps", "3. Change the code"].map((t, k) => `<button data-m="${k}">${t}</button>`).join("")}</div><div id="lb"></div></div>`;
+  app.innerHTML = `<div class="wrap stack"><div class="row"><div style="flex:1 1 400px"><h1>${esc(l.title)}</h1><p class="muted">Day ${l.day} ${l.exr ? "exercise. The code comes from the KAUST solution." : "lab. The code comes from the KAUST notebook."}</p></div><a target="_blank" rel="noopener" href="${l.colab}">${l.exr ? "Open the empty exercise in Colab" : "Open the full lab in Colab"}</a>${l.sol ? `<a target="_blank" rel="noopener" href="${l.sol}">Full solution</a>` : ""}</div><div class="tabs">${["1. Fill in the key words", "2. Order the steps", "3. Change the code"].map((t, k) => `<button data-m="${k}">${t}</button>`).join("")}</div><div id="lb"></div></div>`;
   const lb = $("#lb"); $$(".tabs button").forEach(b => b.onclick = () => { mode = +b.dataset.m; draw(); });
   const side = (items, cur, done, pick) => `<section style="flex:1 1 260px"><h2 style="margin-bottom:6px">${mode ? "Tasks" : "The steps"}</h2><ol class="steps">${items.map((t, k) => `<li><button data-p="${k}" class="${done[k] ? "on" : ""}" ${k === cur ? 'aria-current="step"' : ""}><span class="num">${k + 1}</span><span>${mdi(t)}</span></button></li>`).join("")}</ol></section>`;
   function draw() {
@@ -193,7 +202,7 @@ function vLab(id) {
   function order() {
     const names = l.ex.map(e => e.t); let got = [], sh = mix(names.map((_, k) => k), "o" + id + names.length);
     if (sh.every((x, k) => x === k)) sh.reverse();
-    lb.innerHTML = `<div class="cols"><section class="stack" style="flex:1 1 380px"><p>Select the steps in the order of the lab, from first to last.</p><div class="stack s8" id="pool"></div><div class="msg no-t" role="status"></div></section><section style="flex:1 1 380px"><h2 style="margin-bottom:6px">Your order</h2><ol class="steps" id="got"></ol></section></div>`;
+    lb.innerHTML = `<div class="cols"><section class="stack" style="flex:1 1 380px"><p>Select the steps in the order of the notebook, from first to last.</p><div class="stack s8" id="pool"></div><div class="msg no-t" role="status"></div></section><section style="flex:1 1 380px"><h2 style="margin-bottom:6px">Your order</h2><ol class="steps" id="got"></ol></section></div>`;
     const R = () => {
       $("#pool").innerHTML = sh.filter(k => !got.includes(k)).map(k => `<button class="opt" data-k="${k}"><span class="v">${esc(names[k])}</span></button>`).join("") || `<div class="note"><b>All in order.</b> Next, change the code.</div><button class="btn main" id="go">Change the code</button>`;
       $("#got").innerHTML = got.map((k, n) => `<li style="display:flex;gap:12px;align-items:center;padding:10px 0"><span class="num on">${n + 1}</span>${esc(names[k])}</li>`).join("") || '<li class="muted" style="padding:10px 0">Nothing yet</li>';
@@ -255,15 +264,19 @@ function vRev(id) {
   const r = REV[id]; if (!r) return vLost();
   const ts = revTopics(r), ids = byTopics(ts).map(q => q.id), labs = r.units.flatMap(u => UNIT[u].labs);
   const notes = r.units.map(u => UNIT[u]).filter(u => u.lessons.some(l => l[3])), blocks = [];
-  if (notes.length) blocks.push(["Read the notes again", `<div class="list">${r.sheets.length ? `<a class="item" href="#/sheets/${id}"><b class="g">Review sheets, all in short</b><span class="muted">${r.sheets.length} ${r.sheets.length > 1 ? "pages" : "page"}</span></a>` : ""}${notes.map(u => `<a class="item" href="#/notes/${u.id}"><b class="g">${esc(u.title)}</b><span class="muted">${new Set(core(u).flatMap(l => pagesOf(l[3]).map(String))).size} pages</span></a>`).join("")}</div>`]);
+  if (notes.length) blocks.push(["Read the notes again", `<div class="list">${r.sheets.length ? `<a class="item" href="#/sheets/${id}"><b class="g">Review sheets, all in short</b><span class="muted">${r.sheets.length} ${r.sheets.length > 1 ? "pages" : "page"}</span></a>` : ""}${r.sums.map(d => `<a class="item" href="#/summary/${d}"><b class="g">KAUST ${P.noteNames[d].toLowerCase().replace("day", "Day")}</b><span class="muted">${P.sumPages[d]} pages</span></a>`).join("")}${notes.map(u => `<a class="item" href="#/notes/${u.id}"><b class="g">${esc(u.title)}</b><span class="muted">${new Set(core(u).flatMap(l => pagesOf(l[3]).map(String))).size} pages</span></a>`).join("")}</div>`]);
   const theory = ["Theory questions", `<div class="row"><a class="btn main" href="#/quiz/${id}">${answered(ids) ? "Continue" : "Start"}, ${ids.length} questions</a><span class="muted">${answered(ids)} answered, ${right(ids)} correct</span></div><div class="list">${ts.map(t => { const q = byTopics([t]).map(x => x.id); return q.length ? `<a class="item" href="#/quiz/${t}"><b class="g">${esc(TOPIC[t])}</b><span class="muted">${answered(q)} of ${q.length}</span>${bar(answered(q), q.length)}</a>` : ""; }).join("")}</div>`];
-  const pr = r.practical.length || labs.length ? ["Practical tasks", `<div class="list">${r.practical.map(p => { const q = prac(p); return `<a class="item" href="#/practical/${p}">${tick(q.steps.every(s => st.prac[p + ":" + s.id]))}<b class="g">2024 exam: ${esc(q.title)}</b></a>`; }).join("")}${labs.map(i => `<a class="item" href="#/lab/${i}">${tick(labFull(LAB[i]))}<b class="g">Lab: ${esc(LAB[i].title)}</b></a>`).join("")}</div>`] : null;
+  const pr = r.practical.length || labs.length ? ["Practical tasks", `<div class="list">${r.practical.map(p => { const q = prac(p); return `<a class="item" href="#/practical/${p}">${tick(q.steps.every(s => st.prac[p + ":" + s.id]))}<b class="g">2024 exam: ${esc(q.title)}</b></a>`; }).join("")}${labs.map(i => `<a class="item" href="#/lab/${i}">${tick(labFull(LAB[i]))}<b class="g">${LAB[i].exr ? "Exercise" : "Lab"}: ${esc(LAB[i].title)}</b></a>`).join("")}</div>`] : null;
   if (r.practical.length) blocks.push(pr, theory); else blocks.push(theory, ...(pr ? [pr] : []));
   app.innerHTML = `<div class="wrap stack" style="gap:34px"><h1>Revise: ${esc(r.title)}</h1>${blocks.map((b, i) => `<section class="stack"><h2>${i + 1}. ${b[0]}</h2>${b[1]}</section>`).join("")}</div>`;
 }
 function vSheets(id) {
   const r = REV[id]; if (!r) return vLost();
   app.innerHTML = `<div class="wrap stack" style="max-width:900px"><h1>Review sheets: ${esc(r.title)}</h1><div class="pages" style="height:auto">${r.sheets.map(n => figs("ml:" + n)).join("")}</div></div>`;
+}
+function vSummary(d) {
+  const n = P.sumPages[d]; if (!n) return vLost();
+  app.innerHTML = `<div class="wrap stack" style="max-width:1000px"><h1>KAUST ${P.noteNames[d].toLowerCase().replace("day", "Day")}</h1><p class="muted">By Hassan Mohammed Nasr. Use it to revise, not in place of the notes.</p><div class="pages" style="height:auto">${figs(d + ":1-" + n)}</div></div>`;
 }
 function vNotes(id) {
   const u = UNIT[id]; if (!u) return vLost(); const seen = new Set(), out = u.lessons.map(l => { const p = pagesOf(l[3]).filter(x => !seen.has(String(x)) && seen.add(String(x))); return p.length ? `<h2>${esc(l[1])}</h2>${p.map(x => figs(x[0] + ":" + x[1])).join("")}` : ""; }).join("");
@@ -285,8 +298,8 @@ function vPractical(id) {
 /* ---------- full exams ---------- */
 const THEORY_N = 100, THEORY_MIN = 120, PRAC_MIN = 180, PX = Object.fromEntries(window.PRACTICAL_EXAMS.map(e => [e.id, e]));
 function theorySet(n) {
-  const ok = ALL.filter(q => !q.flag), past = ok.filter(q => q.isCompilation), ts = ok.filter(q => q.bank === "time-series"), half = (a, k) => a.filter((_, i) => i % 2 === k);
-  const e = k => half(past, k).slice(0, 90).concat(half(ts, k).slice(0, 10)).map(q => q.id);
+  const ok = ALL.filter(q => !q.flag), past = ok.filter(q => q.isCompilation), other = ok.filter(q => !q.isCompilation), half = (a, k) => a.filter((_, i) => i % 2 === k);
+  const e = k => half(past, k).slice(0, 97).concat(half(other, k).filter((_, i) => i % 6 === 0).slice(0, 3)).map(q => q.id);
   if (n < 3) return mix(e(n - 1), "exam" + n);
   const used = new Set(e(0).concat(e(1))), miss = ok.filter(q => st.ans[q.id] && !st.ans[q.id].c), out = [...new Set(miss.concat(ok.filter(q => !used.has(q.id)), mix(ok, "x3", q => q.id)).map(q => q.id))];
   return mix(out.slice(0, THEORY_N), "exam3");
@@ -302,7 +315,7 @@ function vExams() {
   const card = (key, n) => { const t = key[0] === "t", x = st.exams[key]; const what = t ? `${THEORY_N} questions, ${THEORY_MIN} minutes` : `3 questions and a bonus, ${PRAC_MIN} minutes`;
     return `<div class="row" style="padding:16px 0;border-bottom:1px solid #d9d4c0"><div style="flex:1 1 260px"><b>${t ? "Theory" : "Practical"} exam ${n}</b><br><span class="muted">${t ? what : what + ": " + PX[key].q.filter(q => !q.bonus).map(q => q.title.split(":")[0].toLowerCase()).join(", ")}</span></div>${x && x.end ? `<span><b>${scoreOf(x)}</b> of ${t ? x.qs.length : pSteps(n) + " steps"}</span><a class="btn small" href="#/result/${key}">See the result</a><button class="btn small" data-new="${key}">Start again</button>` : x ? `<span>${hms(left(x))} left</span><a class="btn small main" href="#/exam/${key}">Continue</a>` : `<button class="btn small main" data-new="${key}">Start</button>`}</div>`; };
   Object.keys(st.exams).forEach(k => { if (!st.exams[k].end && left(st.exams[k]) <= 0) finish(k); });
-  app.innerHTML = `<div class="wrap stack"><h1>Full exams</h1><p style="max-width:70ch">The same format as the 2024 exam. The time keeps running when you close the page, and answers appear only after you finish.</p>${[1, 2, 3].map(n => `<section><h2>Exam ${n}</h2>${card("t" + n, n)}${card("p" + n, n)}</section>`).join("")}<div class="note"><p><b>Theory.</b> Exams 1 and 2 each have 90 past questions and 10 time series practice questions, and share none. Exam 3 starts with the questions you missed.</p><p style="margin-top:8px"><b>Give most of your time to the theory.</b> The practical part counts for much less.</p><p style="margin-top:8px"><b>Practical.</b> Each exam has three questions and an optional bonus. These tasks are made from your KAUST labs. The real 2024 practical exam is in <a href="#/revision">Revision</a>.</p></div>${st.history.length ? `<section><h2>Your theory scores</h2><table><tr><th>Date</th><th>Exam</th><th>Score</th></tr>${st.history.slice().reverse().map(h => `<tr><td>${nice(h.d)}</td><td>Theory exam ${h.key.slice(1)}</td><td>${h.score} of ${h.of}</td></tr>`).join("")}</table></section>` : ""}</div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Full exams</h1><p style="max-width:70ch">The same format as the 2024 exam. The time keeps running when you close the page, and answers appear only after you finish.</p>${[1, 2, 3].map(n => `<section><h2>Exam ${n}</h2>${card("t" + n, n)}${card("p" + n, n)}</section>`).join("")}<div class="note"><p><b>Theory.</b> Exams 1 and 2 each have 97 past questions and 3 practice questions, and share none. Exam 3 starts with the questions you missed.</p><p style="margin-top:8px"><b>Give most of your time to the theory.</b> The practical part counts for much less.</p><p style="margin-top:8px"><b>Practical.</b> Each exam has three questions and an optional bonus. These tasks are made from your KAUST labs. The real 2024 practical exam is in <a href="#/revision">Revision</a>.</p></div>${st.history.length ? `<section><h2>Your theory scores</h2><table><tr><th>Date</th><th>Exam</th><th>Score</th></tr>${st.history.slice().reverse().map(h => `<tr><td>${nice(h.d)}</td><td>Theory exam ${h.key.slice(1)}</td><td>${h.score} of ${h.of}</td></tr>`).join("")}</table></section>` : ""}</div>`;
   $$("[data-new]").forEach(b => b.onclick = () => { const key = b.dataset.new, n = +key.slice(1), t = key[0] === "t", go = () => { st.exams[key] = t ? { k: "t", qs: theorySet(n), a: {}, f: {}, cur: 0, start: Date.now(), limit: THEORY_MIN } : { k: "p", code: {}, self: {}, cur: 0, start: Date.now(), limit: PRAC_MIN }; save(); location.hash = "#/exam/" + key; };
     ask(`Start ${t ? "theory" : "practical"} exam ${n}?`, `You have ${t ? THEORY_MIN : PRAC_MIN} minutes. The time cannot be paused.${st.exams[key] ? " Your last result for this exam will be replaced." : ""}`, "Start the exam", go); });
 }
@@ -350,15 +363,15 @@ function vResult(key) {
 
 /* ---------- settings ---------- */
 function vSettings() {
-  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8"><h2>Backup</h2><p>Your progress is only in this browser. Download a backup before you clear the browser data, or to move to another device.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy slides and labs. Videos: Andrew Ng, DeepLearning.AI. Study notes (ModfiyLec) by Samar. Questions: Study Question Bank by @os17re.</p></div>`;
+  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8"><h2>Backup</h2><p>Your progress is only in this browser. Download a backup before you clear the browser data, or to move to another device.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy labs, exercises and slides. Day summaries: Hassan Mohammed Nasr. Videos: Andrew Ng, DeepLearning.AI. Study notes (ModfiyLec) by Samar. Questions: Study Question Bank by @os17re.</p></div>`;
   $("#dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: "application/json" })); a.download = "stage2-backup-" + today() + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
-  $("#up").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o || typeof o !== "object" || !plan(o.start) || !o.ans || !o.done) throw 0; ask("Restore this backup?", "It replaces the progress in this browser.", "Restore backup", () => { st = Object.assign(fresh(), o); save(); toast("Backup restored"); location.hash = "#/plan"; }); } catch (_) { toast("This file is not a backup from this site"); } };
+  $("#up").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o || typeof o !== "object" || !plan(o.start) || !o.ans || !o.done) throw 0; ask("Restore this backup?", "It replaces the progress in this browser.", "Restore backup", () => { st = Object.assign(fresh(), o); upgrade(); save(); toast("Backup restored"); location.hash = "#/plan"; }); } catch (_) { toast("This file is not a backup from this site"); } };
   $("#rm").onclick = () => ask("Delete your progress?", "This cannot be undone. Download a backup first if you may need it.", "Delete progress", () => { st = fresh(); save(); location.hash = "#/start"; });
 }
 function vLost() { app.innerHTML = `<div class="wrap stack"><h1>This page does not exist</h1><p><a href="#/plan">Go to your plan</a></p></div>`; }
 
 /* ---------- routes ---------- */
-const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"] };
+const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], summary: [vSummary, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"] };
 let first = true;
 function route() {
   clearInterval(timer);
