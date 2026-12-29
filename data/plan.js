@@ -24,7 +24,10 @@ window.PLAN = {
       ["n18", "Reinforcement learning and the three pillars", null, "ml:4"],
       ["y9", "Linear regression model, part 1", { yt: "dLc-lfEEYss", d: "10:27" }, "ml:5"],
       ["y10", "Linear regression model, part 2", { yt: "KWULpBYzIYk", d: "6:44" }, "ml:5"],
-      ["y11", "Cost function formula", { yt: "CFN5zHzEuGY", d: "9:05" }, "ml:6-7"]
+      ["y11", "Cost function formula", { yt: "CFN5zHzEuGY", d: "9:05" }, "ml:6"],
+      ["y12", "Cost function intuition", { yt: "peNRqkfukYY", d: "15:47" }, "ml:7", "optional"],
+      ["y13", "Visualizing the cost function", { yt: "bFNz2u0hl9E", d: "8:34" }, "ml:7", "optional"],
+      ["y14", "Visualization examples", { yt: "L5INhX5cbWU", d: "6:01" }, "ml:7", "optional"]
     ] },
     { id: "u2", title: "Gradient descent", topics: ["pillars"], labs: [], lessons: [
       ["y15", "Gradient descent", { yt: "WtlvKq_zxPI", d: "8:04" }, "ml:8"],
@@ -42,9 +45,11 @@ window.PLAN = {
       ["n1", "The normal equation", null, "ml:12"],
       ["y25", "Feature scaling, part 1", { yt: "YVtP5UGdgXg", d: "6:35" }, "ml:13"],
       ["y26", "Feature scaling, part 2", { yt: "gmJqLGrUscg", d: "7:35" }, "ml:13"],
+      ["y27", "Checking gradient descent for convergence", { yt: "5g4H5_gsTpU", d: "5:40" }, "ml:13", "optional"],
       ["y28", "Choosing the learning rate", { yt: "P_9hNBVRldM", d: "6:07" }, "ml:14"],
       ["n2", "Preparing the data: EDA, missing values, encoding", null, "ml:14"],
-      ["y29", "Feature engineering", { yt: "ecOdZlY9jsQ", d: "3:05" }, "ml:15-16"]
+      ["y29", "Feature engineering", { yt: "ecOdZlY9jsQ", d: "3:05" }, "ml:15-16"],
+      ["y30", "Polynomial regression", { yt: "IFkRKJ5iBDE", d: "5:52" }, "ml:15", "optional"]
     ] },
     { id: "u5", title: "Logistic regression", topics: ["losses", "logistic"], labs: [], lessons: [
       ["y31", "Why we need classification", { yt: "p-ltr1C7u2o", d: "9:48" }, "ml:17"],
@@ -60,6 +65,7 @@ window.PLAN = {
       ["y38", "Addressing overfitting", { yt: "1kgcON0Eauc", d: "8:16" }, "ml:22"],
       ["y39", "Cost function with regularization", { yt: "NIiZZY7nlfU", d: "9:04" }, "ml:23"],
       ["y40", "Regularized linear regression", { yt: "jhrrw8Iuus0", d: "8:53" }, "ml:23"],
+      ["y41", "Regularized logistic regression", { yt: "NhZXRzH2y-E", d: "5:33" }, "ml:23", "optional"],
       ["n19", "Ridge (L2) and Lasso (L1)", null, "ml:24"],
       ["e1", "Evaluating a model", { dl: "nu630/evaluating-a-model", d: "10 min" }, "ml:42"],
       ["e2", "Validation sets and K-Fold", { dl: "tlr9s/model-selection-and-training-cross-validation-test-sets", d: "13 min" }, "ml:42-43"],
