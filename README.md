@@ -2,7 +2,7 @@
 
 A study site for the KAUST Academy Stage 2 exam on 14 January 2027: a daily plan, Andrew Ng's videos next to the notes, interactive labs, past questions and three full exams.
 
-Plain HTML, CSS and JavaScript. No build step, no database, no login. Each person's name and progress are saved only in their own browser.
+Plain HTML, CSS and JavaScript, with no build step and no accounts. Progress is saved in each person's browser. Optional device sync uses a Neon database.
 
 ## Open it on your computer
 
@@ -19,6 +19,12 @@ The site is published from the `main` branch: in the repository, **Settings**, t
 Address: https://ahm-445.github.io/Stage2Ai/
 
 Every push to `main` updates the site after a minute or two. Anyone with the link can open it. Search engines are asked not to list it. The empty `.nojekyll` file tells GitHub to publish the files as they are.
+
+## Device sync
+
+`js/sync.js` talks to Neon with a private sync code. To set up a new database: turn on Neon Auth and the Data API, run `setup/neon-sync.sql` in the SQL Editor, press "Refresh schema cache" on the Data API page, and put the two public URLs in `js/sync.js`. Add the site's address to the trusted domains in Neon Auth.
+
+Never put a connection string or password in this repository.
 
 ## Change the content
 

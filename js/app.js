@@ -14,7 +14,7 @@ function upgrade() {
   st.v = 3; save();
 }
 let warned = false;
-function save() { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { if (!warned) { warned = true; toast("This browser is not saving. Turn off private mode."); } } }
+function save() { Sync.dirty(); try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) { if (!warned) { warned = true; toast("This browser is not saving. Turn off private mode."); } } }
 
 /* ---------- helpers ---------- */
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
@@ -124,7 +124,7 @@ function vStart() {
   app.innerHTML = `<div class="wrap cols" style="align-items:center;min-height:80vh"><form class="stack" style="flex:1 1 320px"><h1 style="font-size:clamp(32px,5vw,46px)">Get ready for the Stage 2 exam</h1><p>Tell us when you start. The site divides the lessons, labs and past questions over the days you have.</p>
   <label class="field">Your name<input id="nm" required maxlength="40" autocomplete="given-name" value="${esc(st.name)}"></label>
   <div class="row" style="align-items:flex-start"><label class="field" style="flex:1 1 160px">Start date<input id="sd" type="date" required min="${lo}" max="${hi}" value="${def}"></label><div class="field" style="flex:1 1 150px">Exam date<span style="height:50px;display:flex;align-items:center;font-size:17px;color:var(--brick)">${nice(P.exam, 1)} 2027</span></div></div>
-  <div class="row"><button class="btn main">Make my plan</button></div><p class="muted">Your name and progress stay in this browser. No account needed.</p></form><div id="pv" class="stack" style="flex:1.35 1 420px;min-width:0" aria-live="polite"></div></div>`;
+  <div class="row"><button class="btn main">Make my plan</button></div><p class="muted">Your name and progress stay in this browser. No account needed. Already started on another device? <a href="#/sync">Use your sync link</a>. <a href="privacy.html">Privacy policy</a></p></form><div id="pv" class="stack" style="flex:1.35 1 420px;min-width:0" aria-live="polite"></div></div>`;
   const draw = () => { const pl = plan($("#sd").value); $("#pv").innerHTML = pl ? `<h2>${pl.n} days, one step each day</h2>${curve(pl, { h: 290 })}<div class="legend"><span style="--c:${PCOL.study}">${pl.study} days study and labs</span><span style="--c:${PCOL.rev}">${pl.rev} ${pl.rev > 1 ? "days" : "day"} revision</span><span style="--c:${PCOL.mock}">${pl.mock} ${pl.mock > 1 ? "days" : "day"} full exams</span></div>` : `<div class="warn">Choose a start date from ${nice(lo, 1)} to ${nice(hi, 1)}, so there is time to study before the exam.</div>`; };
   $("#sd").addEventListener("input", draw); draw();
   $("form").addEventListener("submit", e => { e.preventDefault(); if (!plan($("#sd").value)) return; st.name = $("#nm").value.trim(); st.start = $("#sd").value; save(); location.hash = "#/plan"; });
@@ -363,22 +363,59 @@ function vResult(key) {
 
 /* ---------- settings ---------- */
 function vSettings() {
-  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8"><h2>Backup</h2><p>Your progress is only in this browser. Download a backup before you clear the browser data, or to move to another device.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy labs, exercises and slides. Day summaries: Hassan Mohammed Nasr. Videos: Andrew Ng, DeepLearning.AI. Study notes (ModfiyLec) by Samar. Questions: Study Question Bank by @os17re.</p></div>`;
+  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8" id="sy"></section><section class="stack s8"><h2>Backup</h2><p>Your progress is saved in this browser. Download a backup before you clear the browser data.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy labs, exercises and slides. Day summaries: Hassan Mohammed Nasr. Videos: Andrew Ng, DeepLearning.AI. Study notes (ModfiyLec) by Samar. Questions: Study Question Bank by @os17re. <a href="privacy.html">Privacy policy</a></p></div>`;
+  syncBox();
   $("#dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: "application/json" })); a.download = "stage2-backup-" + today() + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $("#up").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o || typeof o !== "object" || !plan(o.start) || !o.ans || !o.done) throw 0; ask("Restore this backup?", "It replaces the progress in this browser.", "Restore backup", () => { st = Object.assign(fresh(), o); upgrade(); save(); toast("Backup restored"); location.hash = "#/plan"; }); } catch (_) { toast("This file is not a backup from this site"); } };
-  $("#rm").onclick = () => ask("Delete your progress?", "This cannot be undone. Download a backup first if you may need it.", "Delete progress", () => { st = fresh(); save(); location.hash = "#/start"; });
+  $("#rm").onclick = () => ask("Delete your progress?", Sync.on ? "This deletes it from this device and turns off sync here. Your online copy and your other devices stay as they are." : "This cannot be undone. Download a backup first if you may need it.", "Delete progress", () => { Sync.stop(); st = fresh(); save(); location.hash = "#/start"; });
+}
+function syncLine() {
+  const e = $("#syst"); if (!e) return;
+  const t = Sync.at ? new Date(Sync.at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit" }) : "";
+  e.textContent = Sync.state === "busy" ? "Syncing…" : Sync.state === "error" ? "Could not sync now. Your progress is saved on this device, and the site will try again." : t ? "Last synced at " + t : "";
+}
+const loadQR = () => window.qrcode ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement("script"); s.src = "js/qrcode.js?v=5"; s.onload = ok; s.onerror = no; document.head.append(s); });
+function syncBox() {
+  const el = $("#sy"); if (!el) return;
+  if (!Sync.on) {
+    el.innerHTML = `<h2>Sync my devices</h2><p>Use the same progress on your phone and laptop. You get a private link to open on your other device. No account needed.</p><div class="row"><button class="btn main" id="son">Turn on sync</button><a href="#/sync">I have a sync link</a></div><p class="msg no-t" id="serr" role="status" style="flex:none"></p>`;
+    $("#son").onclick = async e => { const b = e.target; b.disabled = true; b.textContent = "Turning on…"; $("#serr").textContent = ""; try { await Sync.create(); syncBox(); toast("Sync is on"); } catch (x) { console.warn("Sync:", x.message); b.disabled = false; b.textContent = "Turn on sync"; $("#serr").textContent = "Could not turn on sync. Check your internet connection and try again."; } };
+    return;
+  }
+  el.innerHTML = `<h2>Sync my devices</h2><p><b>Sync is on.</b> <span id="syst" role="status"></span></p><p>On your other device, scan this code with the camera or open the link.</p><div class="row" style="align-items:flex-start"><div id="qr" style="width:190px;height:190px;background:#fff;border:1px solid var(--line);border-radius:8px;padding:10px"></div><div class="stack s8" style="flex:1 1 260px"><button class="btn main" id="scp">Copy my sync link</button><button class="btn" id="snow">Sync now</button><p class="muted"><b>Keep this link private.</b> Anyone who has it can see and change your progress. Save it somewhere safe: if you lose all your devices, it is the only way back.</p></div></div><div class="row"><button class="link" id="soff">Turn off sync on this device</button><button class="link" id="sdel">Delete the online copy</button></div>`;
+  syncLine();
+  loadQR().then(() => { const q = $("#qr"); if (!q || !Sync.on) return; const c = qrcode(0, "M"); c.addData(Sync.link()); c.make(); q.innerHTML = c.createSvgTag({ cellSize: 4, margin: 0, scalable: true, title: "QR code of your sync link" }); }).catch(() => { const q = $("#qr"); if (q) q.remove(); });
+  $("#scp").onclick = async () => { try { await navigator.clipboard.writeText(Sync.link()); toast("Link copied"); } catch (e) { prompt("Copy your sync link:", Sync.link()); } };
+  $("#snow").onclick = () => Sync.now();
+  $("#soff").onclick = () => ask("Turn off sync here?", "Your progress stays on this device and online, but this device stops sharing changes. Keep your link if you want to connect again.", "Turn off sync", () => { Sync.stop(); syncBox(); });
+  $("#sdel").onclick = () => ask("Delete the online copy?", "Sync stops on all your devices. Each device keeps its own progress.", "Delete online copy", async () => { try { await Sync.remove(); syncBox(); toast("Online copy deleted"); } catch (e) { toast("Could not delete it. Try again."); } });
+}
+function vSync(code) {
+  document.body.className = "paper";
+  const c = Sync.parse(code || ""), has = Object.keys(st.done).length + Object.keys(st.ans).length > 0;
+  if (c && Sync.code === c) { location.replace("#/settings"); return; }
+  app.innerHTML = `<div class="wrap" style="max-width:620px"><form class="stack"><h1>Sync this device</h1><p>${c ? "This device will share progress with your other devices." : "Open Settings on your other device, turn on sync, and copy the link."}</p>${c ? "" : `<label class="field">Your sync link<input id="sl" required autocomplete="off" spellcheck="false" placeholder="Paste the link"></label>`}${st.name ? "" : `<label class="field">Your name<input id="nm" required maxlength="40" autocomplete="given-name"></label>`}${has ? `<p class="note">The progress on this device and the online progress will be joined. Nothing is lost.</p>` : ""}${Sync.on ? `<p class="warn">This device already syncs with another link. It will use the new link instead.</p>` : ""}<div class="row"><button class="btn main">Sync this device</button><a href="${st.name && plan(st.start) ? "#/plan" : "#/start"}">Not now</a></div><p class="msg no-t" role="status" style="flex:none"></p></form></div>`;
+  $("form").onsubmit = async e => {
+    e.preventDefault(); const k = c || Sync.parse($("#sl").value), m = $(".msg", app), b = $("button", app), nm = $("#nm") ? $("#nm").value.trim() : st.name;
+    if (!k) { m.textContent = "This is not a sync link. Copy it again from Settings on your other device."; return; }
+    b.disabled = true; b.textContent = "Syncing…"; m.textContent = "";
+    try {
+      if (!await Sync.join(k)) { m.textContent = "This link does not work any more. Copy a new one from your other device."; b.disabled = false; b.textContent = "Sync this device"; return; }
+      st.name = nm; save(); toast("This device is synced"); location.replace("#/plan");
+    } catch (x) { console.warn("Sync:", x.message); m.textContent = "Could not connect. Check your internet connection and try again."; b.disabled = false; b.textContent = "Sync this device"; }
+  };
 }
 function vLost() { app.innerHTML = `<div class="wrap stack"><h1>This page does not exist</h1><p><a href="#/plan">Go to your plan</a></p></div>`; }
 
 /* ---------- routes ---------- */
-const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], summary: [vSummary, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"] };
+const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], summary: [vSummary, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"], sync: [vSync] };
 let first = true;
 function route() {
   clearInterval(timer);
   const [p, a, b] = location.hash.replace(/^#\/?/, "").split("/").map(decodeURIComponent);
-  if (!plan(st.start) || !st.name) { if (p !== "start") { location.replace("#/start"); if (p === "" || first) { first = false; } return; } }
+  if (!plan(st.start) || !st.name) { if (p !== "start" && p !== "sync") { location.replace("#/start"); if (p === "" || first) { first = false; } return; } }
   const r = ROUTES[p || "plan"], cur = r && r[1];
-  document.body.className = ""; const top = $("#top"); top.hidden = p === "start";
+  document.body.className = ""; const top = $("#top"); top.hidden = p === "start" || p === "sync";
   top.innerHTML = `<div class="in"><a class="brand" href="#/plan">Stage 2 study</a>${["Plan", "Study", "Labs", "Revision", "Exams", "Settings"].map(n => `<a href="#/${n.toLowerCase()}" ${n === cur ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</div>`;
   (r ? r[0] : vLost)(a, b);
   const h = $("h1", app); document.title = (h ? h.textContent + " | " : "") + "Stage 2 study";
@@ -388,5 +425,14 @@ addEventListener("hashchange", route);
 addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { st = Object.assign(fresh(), JSON.parse(e.newValue)); } catch (_) {} } });
 if (!location.hash) history.replaceState(null, "", "#/plan");
 route();
+Sync.init({
+  get: () => st, changed() { if (Sync.state === "gone") { toast("The online copy was deleted. Sync is off."); syncBox(); } else syncLine(); },
+  applied() {
+    try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
+    const [p, a] = location.hash.replace(/^#\/?/, "").split("/"), x = p === "exam" && st.exams[a];
+    if (x && x.end) location.hash = "#/result/" + a;
+    else if (["", "plan", "day", "labs", "exams"].includes(p) || (["study", "revision"].includes(p) && !a)) { if (document.querySelector("dialog[open]")) return; const y = scrollY; route(); scrollTo(0, y); }
+  }
+});
 window.S2 = { theorySet, plan, paint, passes, pagesOf, pageSrc, Q, ALL };
 })();
