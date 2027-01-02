@@ -37,7 +37,9 @@ Never put a connection string or password in this repository.
 
 **Add a video.** In `data/plan.js`, replace `null` with `{ yt: "VIDEO_ID", d: "12:30" }`. For SVM, look for `"Support vector machines"`.
 
-**Notes.** The pages of ModfiyLec are pictures in `notes/ml/`, and `"ml:55"` means page 55. The KAUST day summaries are in `notes/s1/` to `notes/s4/`.
+**Notes.** The pages of Samar's notes are pictures in `notes/ml/`, and `"ml:55"` means page 55. The updated KAUST slides are in `notes/d1/` to `notes/d4/` (`"d1:31"` = Day 1, page 31). The KAUST day summaries are in `notes/s1/` to `notes/s4/`.
+
+**One-time message.** `news` in `data/plan.js` is shown once to people who already started. Change its `id` to show a new one.
 
 Lesson, question and lab ids must not change: progress is saved with them.
 
@@ -46,6 +48,7 @@ Lesson, question and lab ids must not change: progress is saved with them.
 - Labs, exercises and slides: [KAUST Academy, 2026 Introduction to AI](https://github.com/KAUST-Academy/2026_Introduction_To_AI), GPL-3.0
 - Day summaries: Hassan Mohammed Nasr, in the same repository
 - Videos: Machine Learning Specialization, Andrew Ng, DeepLearning.AI
-- Study notes (ModfiyLec): Samar
+- Study notes: Samar
+- Updated slides and the 2026 practical exam: [KAUST-Academy/Artificial-Intelligence-Courses](https://github.com/KAUST-Academy/Artificial-Intelligence-Courses), GPL-3.0
 - Library videos: Tech With Tim (pandas), NeuralNine (scikit-learn, PyTorch)
 - Past questions and the 2024 practical exam: [Study Question Bank](https://github.com/os17re/Study-Question-Bank) by @os17re

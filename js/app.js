@@ -106,7 +106,7 @@ function tasksOf(it) {
       .concat(it.labs.map(i => ({ t: (LAB[i].exr ? "Exercise: " : "Lab: ") + LAB[i].title, h: "#/lab/" + i, on: labFull(LAB[i]) })), q.length ? [{ t: `Quick check, ${q.length} questions`, h: "#/quiz/" + it.id, on: answered(q) === q.length }] : [], it.lessons.filter(l => l[4]).map(l => ({ t: "Optional: " + l[1], h: `#/study/${it.id}/${l[0]}`, on: !!st.done[l[0]], opt: true })));
   }
   if (it.units) { const ids = byTopics(revTopics(it)).map(q => q.id);
-    return [{ t: `${it.title}: notes and ${ids.length} questions`, h: "#/revision/" + it.id, on: answered(ids) === ids.length }].concat(it.practical.map(p => { const q = prac(p); return { t: "2024 practical: " + q.short.replace(/^Q\d · /, ""), h: "#/practical/" + p, on: q.steps.every(s => st.prac[p + ":" + s.id]) }; })); }
+    return [{ t: `${it.title}: notes and ${ids.length} questions`, h: "#/revision/" + it.id, on: answered(ids) === ids.length }].concat(it.practical.map(p => { const q = prac(p); return { t: yearOf(q) + " practical: " + q.short.replace(/^Q\d · /, ""), h: "#/practical/" + p, on: q.steps.every(s => st.prac[p + ":" + s.id]) }; })); }
   const n = it.id.slice(1); return [{ t: `Theory exam ${n}`, h: "#/exams", on: !!(st.exams["t" + n] || {}).end }, { t: `Practical exam ${n}`, h: "#/exams", on: !!(st.exams["p" + n] || {}).end }];
 }
 const PCOL = { study: "#1f6f69", rev: "#dda03f", mock: "#6d4fa3" };
@@ -118,7 +118,7 @@ function curve(pl, o) {
 }
 
 /* ---------- pages ---------- */
-const resources = () => `<div class="row"><a class="btn" href="notes/Machine_Learning_Study_Notes_By_Samar.pdf" download>Download Samar's notes (PDF, 4 MB)</a><a class="btn" href="https://github.com/KAUST-Academy/2026_Introduction_To_AI" target="_blank" rel="noopener">Open the KAUST repo on GitHub</a></div>`;
+const resources = () => `<div class="row"><a class="btn" href="notes/Machine_Learning_Study_Notes_By_Samar.pdf" download>Download Samar's notes (PDF, 5 MB)</a><a class="btn" href="https://github.com/KAUST-Academy/2026_Introduction_To_AI" target="_blank" rel="noopener">Open the KAUST repo on GitHub</a></div>`;
 function vStart() {
   document.body.className = "paper";
   const lo = iso(utc(P.exam) - 20 * DAY), hi = iso(utc(P.exam) - 4 * DAY), t = today(), def = st.start || (t < lo ? lo : t > hi ? hi : t);
@@ -128,7 +128,7 @@ function vStart() {
   <div class="row"><button class="btn main">Make my plan</button></div><p class="muted">Your name and progress stay in this browser. No account needed. Already started on another device? <a href="#/sync">Use your sync link</a>. <a href="privacy.html">Privacy policy</a></p>${resources()}</form><div id="pv" class="stack" style="flex:1.35 1 420px;min-width:0" aria-live="polite"></div></div>`;
   const draw = () => { const pl = plan($("#sd").value); $("#pv").innerHTML = pl ? `<h2>${pl.n} days, one step each day</h2>${curve(pl, { h: 290 })}<div class="legend"><span style="--c:${PCOL.study}">${pl.study} days study and labs</span><span style="--c:${PCOL.rev}">${pl.rev} ${pl.rev > 1 ? "days" : "day"} revision</span><span style="--c:${PCOL.mock}">${pl.mock} ${pl.mock > 1 ? "days" : "day"} full exams</span></div>` : `<div class="warn">Choose a start date from ${nice(lo, 1)} to ${nice(hi, 1)}, so there is time to study before the exam.</div>`; };
   $("#sd").addEventListener("input", draw); draw();
-  $("form").addEventListener("submit", e => { e.preventDefault(); if (!plan($("#sd").value)) return; st.name = $("#nm").value.trim(); st.start = $("#sd").value; save(); location.hash = "#/plan"; });
+  $("form").addEventListener("submit", e => { e.preventDefault(); if (!plan($("#sd").value)) return; if (!st.name) st.news = P.news.id; st.name = $("#nm").value.trim(); st.start = $("#sd").value; save(); location.hash = "#/plan"; });
 }
 function vPlan() {
   document.body.className = "paper";
@@ -147,12 +147,15 @@ function vDay(id) {
   const u = UNIT[id]; if (!u) return vLost();
   app.innerHTML = `<div class="wrap stack"><h1>${esc(u.title)}</h1><div class="list">${tasksOf(u).map(x => `<a class="item" href="${x.h}">${tick(x.on)}<b class="g">${esc(x.t)}</b></a>`).join("")}</div>${u.lessons.length ? `<h2 style="margin-top:12px">Lessons</h2>${lessonList(u)}` : ""}</div>`;
 }
-const lessonList = (u, cur) => `<ul class="lessons">${u.lessons.map(l => `<li><a href="#/study/${u.id}/${l[0]}" ${l[0] === cur ? 'aria-current="page"' : ""} data-l="${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}</span><span class="d">${l[4] ? "Optional" + (l[2] ? ", " + l[2].d : "") : l[2] ? l[2].d || "Video" : "Notes"}</span></a></li>`).join("")}</ul>`;
+/* New lessons get a label for people who started before the update. */
+const isNew = id => P.news.lessons.includes(id) && !st.done[id] && st.start <= P.news.date;
+const NEWTAG = ' <b class="new">New</b>';
+const lessonList = (u, cur) => `<ul class="lessons">${u.lessons.map(l => `<li><a href="#/study/${u.id}/${l[0]}" ${l[0] === cur ? 'aria-current="page"' : ""} data-l="${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}${isNew(l[0]) ? NEWTAG : ""}</span><span class="d">${l[4] ? "Optional" + (l[2] ? ", " + l[2].d : "") : l[2] ? l[2].d || "Video" : "Notes"}</span></a></li>`).join("")}</ul>`;
 function vStudyHome() {
-  app.innerHTML = `<div class="wrap stack"><h1>Study</h1><div class="list">${P.study.map(u => { const m = core(u), d = doneIn(u); return m.length ? `<a class="item" href="#/study/${u.id}/${(m.find(l => !st.done[l[0]]) || m[0])[0]}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${d} of ${m.length} lessons</span>${bar(d, m.length)}</a>` : `<a class="item" href="#/day/${u.id}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${u.labs.length} ${LAB[u.labs[0]].exr ? "exercises" : "labs"}</span></a>`; }).join("")}</div></div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Study</h1><div class="list">${P.study.map(u => { const m = core(u), d = doneIn(u); return m.length ? `<a class="item" href="#/study/${u.id}/${(m.find(l => !st.done[l[0]]) || m[0])[0]}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${(n => n ? `<b class="new">${n} new</b> ` : "")(m.filter(l => isNew(l[0])).length)}${d} of ${m.length} lessons</span>${bar(d, m.length)}</a>` : `<a class="item" href="#/day/${u.id}"><span class="g"><b>${esc(u.title)}</b></span><span class="muted">${u.labs.length} ${LAB[u.labs[0]].exr ? "exercises" : "labs"}</span></a>`; }).join("")}</div><h2 style="margin-top:14px">KAUST slides, updated</h2><div class="list">${["d1", "d2", "d3", "d4"].map(d => `<a class="item" href="#/summary/${d}"><b class="g">${sumName(d)}</b><span class="muted">${P.sumPages[d]} pages</span></a>`).join("")}</div><p><a href="#/new">What changed in the new slides</a></p></div>`;
 }
 function pagesOf(s) { return s.split(" ").filter(Boolean).flatMap(p => { const [w, r] = p.split(":"), [a, b] = r.split("-").map(Number); return Array.from({ length: (b || a) - a + 1 }, (_, i) => [w, a + i]); }); }
-const pageSrc = ([w, n]) => "notes/" + w + "/" + n + ".webp";
+const pageSrc = ([w, n]) => "notes/" + w + "/" + n + ".webp" + (w === "ml" ? "?v=2" : "");
 const figs = s => pagesOf(s).map(p => `<figure><img loading="lazy" width="1300" height="${p[0] === "ml" ? 1840 : 732}" src="${pageSrc(p)}" alt="${P.noteNames[p[0]]}, page ${p[1]}"><figcaption>${P.noteNames[p[0]]}, page ${p[1]}. <a href="${pageSrc(p)}" target="_blank" rel="noopener">Open larger</a></figcaption></figure>`).join("");
 function vStudy(uid, lid) {
   const u = UNIT[uid]; if (!u) return vLost();
@@ -257,18 +260,18 @@ function vQuiz(src) {
 }
 
 /* ---------- revision ---------- */
-const PB = window.PRACTICAL_BANK["practical-exam"], prac = id => PB.questions.find(q => q.id === id);
+const PB = window.PRACTICAL_BANK["practical-exam"], prac = id => PB.questions.find(q => q.id === id), yearOf = q => q.year || 2024;
 function vRevHome() {
   const m = missed();
-  app.innerHTML = `<div class="wrap stack"><h1>Revision</h1><div class="list">${P.revision.map(r => { const ids = byTopics(revTopics(r)).map(q => q.id); return `<a class="item" href="#/revision/${r.id}"><span class="g"><b>${esc(r.title)}</b></span><span class="muted">${answered(ids)} of ${ids.length} questions, ${right(ids)} correct</span>${bar(answered(ids), ids.length)}</a>`; }).join("")}</div>${m.length ? `<p><a class="btn" href="#/quiz/missed">Try ${m.length} missed ${m.length > 1 ? "questions" : "question"} again</a></p>` : ""}<h2 style="margin-top:14px">2024 practical exam, step by step</h2><div class="list">${PB.questions.map(q => { const d = q.steps.filter(s => st.prac[q.id + ":" + s.id]).length; return `<a class="item" href="#/practical/${q.id}"><span class="g"><b>${esc(q.title)}</b></span><span class="muted">${d} of ${q.steps.length} steps</span>${bar(d, q.steps.length)}</a>`; }).join("")}</div></div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Revision</h1><div class="list">${P.revision.map(r => { const ids = byTopics(revTopics(r)).map(q => q.id); return `<a class="item" href="#/revision/${r.id}"><span class="g"><b>${esc(r.title)}</b></span><span class="muted">${answered(ids)} of ${ids.length} questions, ${right(ids)} correct</span>${bar(answered(ids), ids.length)}</a>`; }).join("")}</div>${m.length ? `<p><a class="btn" href="#/quiz/missed">Try ${m.length} missed ${m.length > 1 ? "questions" : "question"} again</a></p>` : ""}${[2026, 2024].map(y => `<h2 style="margin-top:14px">${y} practical exam, step by step</h2><div class="list">${PB.questions.filter(q => yearOf(q) === y).map(q => { const d = q.steps.filter(s => st.prac[q.id + ":" + s.id]).length; return `<a class="item" href="#/practical/${q.id}"><span class="g"><b>${esc(q.title)}</b></span><span class="muted">${d} of ${q.steps.length} steps</span>${bar(d, q.steps.length)}</a>`; }).join("")}</div>`).join("")}</div>`;
 }
 function vRev(id) {
   const r = REV[id]; if (!r) return vLost();
   const ts = revTopics(r), ids = byTopics(ts).map(q => q.id), labs = r.units.flatMap(u => UNIT[u].labs);
   const notes = r.units.map(u => UNIT[u]).filter(u => u.lessons.some(l => l[3])), blocks = [];
-  if (notes.length) blocks.push(["Read the notes again", `<div class="list">${r.sheets.length ? `<a class="item" href="#/sheets/${id}"><b class="g">Review sheets, all in short</b><span class="muted">${r.sheets.length} ${r.sheets.length > 1 ? "pages" : "page"}</span></a>` : ""}${r.sums.map(d => `<a class="item" href="#/summary/${d}"><b class="g">KAUST ${P.noteNames[d].toLowerCase().replace("day", "Day")}</b><span class="muted">${P.sumPages[d]} pages</span></a>`).join("")}${notes.map(u => `<a class="item" href="#/notes/${u.id}"><b class="g">${esc(u.title)}</b><span class="muted">${new Set(core(u).flatMap(l => pagesOf(l[3]).map(String))).size} pages</span></a>`).join("")}</div>`]);
+  if (notes.length) blocks.push(["Read the notes again", `<div class="list">${r.sheets.length ? `<a class="item" href="#/sheets/${id}"><b class="g">Review sheets, all in short</b><span class="muted">${r.sheets.length} ${r.sheets.length > 1 ? "pages" : "page"}</span></a>` : ""}${r.sums.map(d => `<a class="item" href="#/summary/${d}"><b class="g">${sumName(d)}</b><span class="muted">${P.sumPages[d]} pages</span></a>`).join("")}${notes.map(u => `<a class="item" href="#/notes/${u.id}"><b class="g">${esc(u.title)}</b><span class="muted">${new Set(core(u).flatMap(l => pagesOf(l[3]).map(String))).size} pages</span></a>`).join("")}</div>`]);
   const theory = ["Theory questions", `<div class="row"><a class="btn main" href="#/quiz/${id}">${answered(ids) ? "Continue" : "Start"}, ${ids.length} questions</a><span class="muted">${answered(ids)} answered, ${right(ids)} correct</span></div><div class="list">${ts.map(t => { const q = byTopics([t]).map(x => x.id); return q.length ? `<a class="item" href="#/quiz/${t}"><b class="g">${esc(TOPIC[t])}</b><span class="muted">${answered(q)} of ${q.length}</span>${bar(answered(q), q.length)}</a>` : ""; }).join("")}</div>`];
-  const pr = r.practical.length || labs.length ? ["Practical tasks", `<div class="list">${r.practical.map(p => { const q = prac(p); return `<a class="item" href="#/practical/${p}">${tick(q.steps.every(s => st.prac[p + ":" + s.id]))}<b class="g">2024 exam: ${esc(q.title)}</b></a>`; }).join("")}${labs.map(i => `<a class="item" href="#/lab/${i}">${tick(labFull(LAB[i]))}<b class="g">${LAB[i].exr ? "Exercise" : "Lab"}: ${esc(LAB[i].title)}</b></a>`).join("")}</div>`] : null;
+  const pr = r.practical.length || labs.length ? ["Practical tasks", `<div class="list">${r.practical.map(p => { const q = prac(p); return `<a class="item" href="#/practical/${p}">${tick(q.steps.every(s => st.prac[p + ":" + s.id]))}<b class="g">${yearOf(q)} exam: ${esc(q.title)}</b></a>`; }).join("")}${labs.map(i => `<a class="item" href="#/lab/${i}">${tick(labFull(LAB[i]))}<b class="g">${LAB[i].exr ? "Exercise" : "Lab"}: ${esc(LAB[i].title)}</b></a>`).join("")}</div>`] : null;
   if (r.practical.length) blocks.push(pr, theory); else blocks.push(theory, ...(pr ? [pr] : []));
   app.innerHTML = `<div class="wrap stack" style="gap:34px"><h1>Revise: ${esc(r.title)}</h1>${blocks.map((b, i) => `<section class="stack"><h2>${i + 1}. ${b[0]}</h2>${b[1]}</section>`).join("")}</div>`;
 }
@@ -276,9 +279,10 @@ function vSheets(id) {
   const r = REV[id]; if (!r) return vLost();
   app.innerHTML = `<div class="wrap stack" style="max-width:900px"><h1>Review sheets: ${esc(r.title)}</h1><div class="pages" style="height:auto">${r.sheets.map(n => figs("ml:" + n)).join("")}</div></div>`;
 }
+const sumName = d => d[0] === "d" ? P.noteNames[d] : "KAUST " + P.noteNames[d].toLowerCase().replace("day", "Day");
 function vSummary(d) {
   const n = P.sumPages[d]; if (!n) return vLost();
-  app.innerHTML = `<div class="wrap stack" style="max-width:1000px"><h1>KAUST ${P.noteNames[d].toLowerCase().replace("day", "Day")}</h1><p class="muted">By Hassan Mohammed Nasr. Use it to revise, not in place of the notes.</p><div class="pages" style="height:auto">${figs(d + ":1-" + n)}</div></div>`;
+  app.innerHTML = `<div class="wrap stack" style="max-width:1000px"><h1>${sumName(d)}</h1><p class="muted">${d[0] === "d" ? "The updated slides from KAUST Academy." : "By Hassan Mohammed Nasr, made for the older slides. Use it to revise, not in place of the notes."}</p><div class="pages" style="height:auto">${figs(d + ":1-" + n)}</div></div>`;
 }
 function vNotes(id) {
   const u = UNIT[id]; if (!u) return vLost(); const seen = new Set(), out = u.lessons.map(l => { const p = pagesOf(l[3]).filter(x => !seen.has(String(x)) && seen.add(String(x))); return p.length ? `<h2>${esc(l[1])}</h2>${p.map(x => figs(x[0] + ":" + x[1])).join("")}` : ""; }).join("");
@@ -286,7 +290,7 @@ function vNotes(id) {
 }
 function vPractical(id) {
   const q = prac(id); if (!q) return vLost();
-  app.innerHTML = `<div class="wrap stack"><h1>${esc(q.title)}</h1><p class="muted">2024 practical exam. ${esc(q.author || "")} Write your code first, then compare it. The site does not run the code.</p>${q.task ? `<details class="box"><summary style="cursor:pointer;font-weight:700">The full exam question</summary><div class="md" style="margin-top:12px">${md(q.task)}</div></details>` : ""}${q.dataset ? `<p>Dataset for Colab: <code>${esc(q.dataset.id)}</code></p>` : ""}<div class="stack" id="ss">${q.steps.map((s, n) => `<section class="box stack" data-s="${s.id}"><div class="row">${`<span class="num ${st.prac[id + ":" + s.id] ? "on" : ""}">${n + 1}</span>`}<h2>${esc(s.title)}${s.bonus ? " (bonus)" : ""}</h2></div><div class="md">${md(s.task)}</div>${s.code ? `<label class="field">Your code<textarea class="ed" spellcheck="false" autocapitalize="off" rows="6"></textarea></label>` : ""}<div class="row"><button class="btn small" data-v>Show the solution</button><button class="btn small teal" data-d></button></div><div data-o></div></section>`).join("")}</div></div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>${esc(q.title)}</h1><p class="muted">${yearOf(q)} practical exam. ${esc(q.author || "")}${q.colab ? `Source: <a href="https://github.com/KAUST-Academy/Artificial-Intelligence-Courses/tree/main/Labs/Exams/2026/Introduction" target="_blank" rel="noopener">KAUST Academy on GitHub</a>.` : ""} Write your code first, then compare it. The site does not run the code.</p>${q.task ? `<details class="box"><summary style="cursor:pointer;font-weight:700">The full exam question</summary><div class="md" style="margin-top:12px">${md(q.task)}</div></details>` : ""}${q.dataset ? `<p>Dataset for Colab: <code>${esc(q.dataset.id)}</code>${q.colab ? ` <a href="${esc(q.colab)}" target="_blank" rel="noopener">Open the empty exam in Colab</a>` : ""}</p>` : ""}<div class="stack" id="ss">${q.steps.map((s, n) => `<section class="box stack" data-s="${s.id}"><div class="row">${`<span class="num ${st.prac[id + ":" + s.id] ? "on" : ""}">${n + 1}</span>`}<h2>${esc(s.title)}${s.bonus ? " (bonus)" : ""}</h2></div><div class="md">${md(s.task)}</div>${s.code ? `<label class="field">Your code<textarea class="ed" spellcheck="false" autocapitalize="off" rows="6"></textarea></label>` : ""}<div class="row"><button class="btn small" data-v>Show the solution</button><button class="btn small teal" data-d></button></div><div data-o></div></section>`).join("")}</div></div>`;
   $$("[data-s]").forEach(el => {
     const s = q.steps.find(x => x.id === el.dataset.s), k = id + ":" + s.id, ta = $("textarea", el), d = $("[data-d]", el);
     if (ta) { ta.value = (st.prac.code || {})[k] || ""; editor(ta); ta.addEventListener("input", () => { (st.prac.code = st.prac.code || {})[k] = ta.value; save(); }); }
@@ -317,7 +321,7 @@ function vExams() {
   const card = (key, n) => { const t = key[0] === "t", x = st.exams[key]; const what = t ? `${THEORY_N} questions, ${THEORY_MIN} minutes` : `3 questions and a bonus, ${PRAC_MIN} minutes`;
     return `<div class="row" style="padding:16px 0;border-bottom:1px solid #d9d4c0"><div style="flex:1 1 260px"><b>${t ? "Theory" : "Practical"} exam ${n}</b><br><span class="muted">${t ? what : what + ": " + PX[key].q.filter(q => !q.bonus).map(q => q.title.split(":")[0].toLowerCase()).join(", ")}</span></div>${x && x.end ? `<span><b>${scoreOf(x)}</b> of ${t ? x.qs.length : pSteps(n) + " steps"}</span><a class="btn small" href="#/result/${key}">See the result</a><button class="btn small" data-new="${key}">Start again</button>` : x ? `<span>${hms(left(x))} left</span><a class="btn small main" href="#/exam/${key}">Continue</a>` : `<button class="btn small main" data-new="${key}">Start</button>`}</div>`; };
   Object.keys(st.exams).forEach(k => { if (!st.exams[k].end && left(st.exams[k]) <= 0) finish(k); });
-  app.innerHTML = `<div class="wrap stack"><h1>Full exams</h1><p style="max-width:70ch">The same format as the 2024 exam. The time keeps running when you close the page, and answers appear only after you finish.</p>${[1, 2, 3].map(n => `<section><h2>Exam ${n}</h2>${card("t" + n, n)}${card("p" + n, n)}</section>`).join("")}<div class="note"><p><b>Theory.</b> Exams 1 and 2 each have 97 past questions and 3 practice questions, and share none. Exam 3 starts with the questions you missed.</p><p style="margin-top:8px"><b>Give most of your time to the theory.</b> The practical part counts for much less.</p><p style="margin-top:8px"><b>Practical.</b> Each exam has three questions and an optional bonus. These tasks are made from your KAUST labs. The real 2024 practical exam is in <a href="#/revision">Revision</a>.</p></div>${st.history.length ? `<section><h2>Your theory scores</h2><table><tr><th>Date</th><th>Exam</th><th>Score</th></tr>${st.history.slice().reverse().map(h => `<tr><td>${nice(h.d)}</td><td>Theory exam ${h.key.slice(1)}</td><td>${h.score} of ${h.of}</td></tr>`).join("")}</table></section>` : ""}</div>`;
+  app.innerHTML = `<div class="wrap stack"><h1>Full exams</h1><p style="max-width:70ch">The same format as the 2024 exam. The time keeps running when you close the page, and answers appear only after you finish.</p>${[1, 2, 3].map(n => `<section><h2>Exam ${n}</h2>${card("t" + n, n)}${card("p" + n, n)}</section>`).join("")}<div class="note"><p><b>Theory.</b> Exams 1 and 2 each have 97 past questions and 3 practice questions, and share none. Exam 3 starts with the questions you missed.</p><p style="margin-top:8px"><b>Give most of your time to the theory.</b> The practical part counts for much less.</p><p style="margin-top:8px"><b>Practical.</b> Each exam has three questions and an optional bonus. These tasks are made from your KAUST labs. The real 2026 and 2024 practical exams are in <a href="#/revision">Revision</a>.</p></div>${st.history.length ? `<section><h2>Your theory scores</h2><table><tr><th>Date</th><th>Exam</th><th>Score</th></tr>${st.history.slice().reverse().map(h => `<tr><td>${nice(h.d)}</td><td>Theory exam ${h.key.slice(1)}</td><td>${h.score} of ${h.of}</td></tr>`).join("")}</table></section>` : ""}</div>`;
   $$("[data-new]").forEach(b => b.onclick = () => { const key = b.dataset.new, n = +key.slice(1), t = key[0] === "t", go = () => { st.exams[key] = t ? { k: "t", qs: theorySet(n), a: {}, f: {}, cur: 0, start: Date.now(), limit: THEORY_MIN } : { k: "p", code: {}, self: {}, cur: 0, start: Date.now(), limit: PRAC_MIN }; save(); location.hash = "#/exam/" + key; };
     ask(`Start ${t ? "theory" : "practical"} exam ${n}?`, `You have ${t ? THEORY_MIN : PRAC_MIN} minutes. The time cannot be paused.${st.exams[key] ? " Your last result for this exam will be replaced." : ""}`, "Start the exam", go); });
 }
@@ -365,7 +369,7 @@ function vResult(key) {
 
 /* ---------- settings ---------- */
 function vSettings() {
-  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8" id="sy"></section><section class="stack s8"><h2>Backup</h2><p>Your progress is saved in this browser. Download a backup before you clear the browser data.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy labs, exercises and slides. Day summaries: Hassan Mohammed Nasr. Videos: Andrew Ng, DeepLearning.AI. Study notes (ModfiyLec) by Samar. Questions: Study Question Bank by @os17re. <a href="privacy.html">Privacy policy</a></p></div>`;
+  app.innerHTML = `<div class="wrap stack" style="max-width:760px;gap:28px"><h1>Settings</h1><section class="stack s8"><h2>Name and start date</h2><p>${esc(st.name)}, from ${nice(st.start, 1)}</p><p><a class="btn" href="#/start">Change them</a></p></section><section class="stack s8" id="sy"></section><section class="stack s8"><h2>Backup</h2><p>Your progress is saved in this browser. Download a backup before you clear the browser data.</p><div class="row"><button class="btn" id="dl">Download backup</button><label class="btn">Restore a backup<input type="file" id="up" accept=".json,application/json" style="position:absolute;opacity:0;width:1px;height:1px"></label></div></section><section class="stack s8"><h2>Delete progress</h2><p>This deletes your name, answers and exams from this browser.</p><p><button class="btn" id="rm">Delete my progress</button></p></section><p class="muted">Course content: KAUST Academy labs, exercises and slides. Day summaries: Hassan Mohammed Nasr. Videos: Andrew Ng, DeepLearning.AI. Study notes by Samar. Questions: Study Question Bank by @os17re. <a href="privacy.html">Privacy policy</a></p></div>`;
   syncBox();
   $("#dl").onclick = () => { const a = document.createElement("a"); a.href = URL.createObjectURL(new Blob([JSON.stringify(st)], { type: "application/json" })); a.download = "stage2-backup-" + today() + ".json"; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 5000); };
   $("#up").onchange = async e => { try { const o = JSON.parse(await e.target.files[0].text()); if (!o || typeof o !== "object" || !plan(o.start) || !o.ans || !o.done) throw 0; ask("Restore this backup?", "It replaces the progress in this browser.", "Restore backup", () => { st = Object.assign(fresh(), o); upgrade(); save(); toast("Backup restored"); location.hash = "#/plan"; }); } catch (_) { toast("This file is not a backup from this site"); } };
@@ -407,10 +411,27 @@ function vSync(code) {
     } catch (x) { console.warn("Sync:", x.message); m.textContent = "Could not connect. Check your internet connection and try again."; b.disabled = false; b.textContent = "Sync this device"; }
   };
 }
+/* ---------- what is new ---------- */
+const newItems = () => P.study.flatMap(u => u.lessons.filter(l => P.news.lessons.includes(l[0])).map(l => [u, l]));
+function vNew() {
+  const it = newItems(), d = it.filter(([, l]) => st.done[l[0]]).length;
+  app.innerHTML = `<div class="wrap stack" style="max-width:860px;gap:28px"><h1>What changed</h1><p>KAUST Academy updated the slides for the four days. The notes and lessons here follow the new version. The theory questions are still the past exam questions.</p><section class="stack s8"><h2>New lessons, ${d} of ${it.length} done</h2><ul class="lessons">${it.map(([u, l]) => `<li><a href="#/study/${u.id}/${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}</span><span class="d">${esc(u.title)}</span></a></li>`).join("")}</ul></section><section class="stack s8"><h2>Explanations that changed</h2>${P.news.changed.map(c => `<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p>`).join("")}</section><section class="stack s8"><h2>2026 practical exam</h2><div class="list">${PB.questions.filter(q => yearOf(q) === 2026).map(q => `<a class="item" href="#/practical/${q.id}">${tick(q.steps.every(s => st.prac[q.id + ":" + s.id]))}<b class="g">${esc(q.title)}</b></a>`).join("")}</div></section></div>`;
+}
+/* Shown once to each person who already had a plan. New people do not need it. */
+let newsReady = !Sync.on;   // with sync on, wait: another device may have shown it already
+function showNews() {
+  const p = location.hash.replace(/^#\/?/, "").split("/")[0];
+  if (!newsReady || !["plan", "", "day", "study", "labs", "revision", "exams", "settings"].includes(p) || !st.name || st.news === P.news.id || $("dialog[open]")) return;
+  const n = newItems().filter(([, l]) => !st.done[l[0]]).length, d = document.createElement("dialog");
+  d.innerHTML = `<form method="dialog" class="stack"><h2>The slides were updated</h2><p>KAUST Academy changed the slides for the four days, so this site has new content:</p><ul style="padding-left:20px;display:grid;gap:8px"><li><b>${n} new lessons.</b> They show as not done, so your progress may go down a little.</li><li><b>The 2026 practical exam</b>, with solutions.</li><li><b>Samar's new notes</b> on every page, and as a PDF.</li><li><b>Some explanations changed</b>, such as squared error for classification and the F1 baseline.</li></ul><p>Everything you finished is still saved.</p><div class="row"><button class="btn main" value="y">See what changed</button><button class="btn" value="n">Close</button></div></form>`;
+  document.body.append(d);
+  d.addEventListener("close", () => { const y = d.returnValue === "y"; d.remove(); st.news = P.news.id; save(); if (y) location.hash = "#/new"; });
+  d.showModal();
+}
 function vLost() { app.innerHTML = `<div class="wrap stack"><h1>This page does not exist</h1><p><a href="#/plan">Go to your plan</a></p></div>`; }
 
 /* ---------- routes ---------- */
-const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], summary: [vSummary, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"], sync: [vSync] };
+const ROUTES = { start: [vStart], plan: [vPlan, "Plan"], day: [vDay, "Study"], study: [(a, b) => a ? vStudy(a, b) : vStudyHome(), "Study"], notes: [vNotes, "Revision"], sheets: [vSheets, "Revision"], summary: [vSummary, "Revision"], labs: [vLabs, "Labs"], lab: [vLab, "Labs"], quiz: [vQuiz, "Revision"], revision: [a => a ? vRev(a) : vRevHome(), "Revision"], practical: [vPractical, "Revision"], exams: [vExams, "Exams"], exam: [vExam, "Exams"], result: [vResult, "Exams"], settings: [vSettings, "Settings"], sync: [vSync], new: [vNew, "Study"] };
 let first = true;
 function route() {
   clearInterval(timer);
@@ -421,6 +442,7 @@ function route() {
   top.innerHTML = `<div class="in"><a class="brand" href="#/plan">Stage 2 study</a>${["Plan", "Study", "Labs", "Revision", "Exams", "Settings"].map(n => `<a href="#/${n.toLowerCase()}" ${n === cur ? 'aria-current="page"' : ""}>${n}</a>`).join("")}</div>`;
   (r ? r[0] : vLost)(a, b);
   const h = $("h1", app); document.title = (h ? h.textContent + " | " : "") + "Stage 2 study";
+  showNews();
   if (!first) { scrollTo(0, 0); app.focus({ preventScroll: true }); } first = false;
 }
 addEventListener("hashchange", route);
@@ -428,7 +450,7 @@ addEventListener("storage", e => { if (e.key === KEY && e.newValue) { try { st =
 if (!location.hash) history.replaceState(null, "", "#/plan");
 route();
 Sync.init({
-  get: () => st, changed() { if (Sync.state === "gone") { toast("The online copy was deleted. Sync is off."); syncBox(); } else syncLine(); },
+  get: () => st, changed() { if (!newsReady && Sync.state !== "busy") { newsReady = true; setTimeout(showNews, 0); } if (Sync.state === "gone") { toast("The online copy was deleted. Sync is off."); syncBox(); } else syncLine(); },
   applied() {
     try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {}
     const [p, a] = location.hash.replace(/^#\/?/, "").split("/"), x = p === "exam" && st.exams[a];
