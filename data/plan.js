@@ -49,7 +49,7 @@ window.PLAN = {
       ["y19", "Gradient descent for linear regression", { yt: "RGL_XUjPkGo", d: "6:37" }, "ml:10"],
       ["y20", "Running gradient descent, and batch types", { yt: "tHDDbqYfflM", d: "5:49" }, "ml:11"]
     ] },
-    { id: "u3", title: "Many features and data preparation", topics: ["linear", "prep"], labs: [], lessons: [
+    { id: "u3", title: "Many features and data preparation", topics: ["linear", "prep"], more: "nt-u3", labs: [], lessons: [
       ["y21", "Multiple features", { yt: "jXg0vU0y1ak", d: "9:52" }, "ml:12"],
       ["y22", "Vectorization, part 1", { yt: "U6zuBcmLxSg", d: "6:55" }, "ml:12"],
       ["y23", "Vectorization, part 2", { yt: "uvTL1N02f04", d: "6:53" }, "ml:13"],
@@ -64,7 +64,7 @@ window.PLAN = {
       ["y29", "Feature engineering", { yt: "ecOdZlY9jsQ", d: "3:05" }, "ml:16"],
       ["y30", "Polynomial regression", { yt: "IFkRKJ5iBDE", d: "5:52" }, "ml:17", "optional"]
     ] },
-    { id: "u5", title: "Logistic regression", topics: ["losses", "logistic"], labs: [], lessons: [
+    { id: "u5", title: "Logistic regression", topics: ["losses", "logistic"], more: "nt-u5", labs: [], lessons: [
       ["y31", "Why we need classification", { yt: "p-ltr1C7u2o", d: "9:48" }, "ml:18"],
       ["y32", "Logistic regression", { yt: "xuTiAW0OR40", d: "9:49" }, "ml:18"],
       ["y33", "Decision boundary", { yt: "0az8RjxLLPQ", d: "10:43" }, "ml:19"],
@@ -73,7 +73,7 @@ window.PLAN = {
       ["y35", "Simplified cost function", { yt: "YkTcK_LXAxw", d: "5:45" }, "ml:21"],
       ["y36", "Gradient descent for logistic regression", { yt: "6SZUnXEHCns", d: "6:32" }, "ml:21"]
     ] },
-    { id: "u6", title: "Overfitting, regularization and metrics", topics: ["challenges", "fit", "split", "metrics", "mitigation", "regularization"], labs: [], lessons: [
+    { id: "u6", title: "Overfitting, regularization and metrics", topics: ["challenges", "fit", "split", "metrics", "mitigation", "regularization"], more: "nt-u6", labs: [], lessons: [
       ["n3", "What can go wrong with the data", null, "ml:22"],
       ["y37", "The problem of overfitting", { yt: "8upNQi-40Q8", d: "11:53" }, "ml:23"],
       ["y38", "Addressing overfitting", { yt: "1kgcON0Eauc", d: "8:16" }, "ml:24"],
@@ -92,7 +92,7 @@ window.PLAN = {
       ["e5", "Accuracy fails on skewed data", { dl: "d30b0/error-metrics-for-skewed-datasets" }, "ml:54"],
       ["e6", "Precision and recall", { dl: "azi4u/trading-off-precision-and-recall" }, "ml:54-55"]
     ] },
-    { id: "u7", title: "SVM, k-NN, trees and ensembles", topics: ["knn", "svm", "trees"], labs: [], lessons: [
+    { id: "u7", title: "SVM, k-NN, trees and ensembles", topics: ["knn", "svm", "trees"], more: "nt-u7", labs: [], lessons: [
       ["n7", "k-nearest neighbours", null, "ml:60"],
       ["n6", "Support vector machines", null, "ml:61 d2:54"],
       ["n6b", "SVM in detail (not in the new slides)", null, "ml:61-62", "optional"],
@@ -122,7 +122,7 @@ window.PLAN = {
       ["a4", "Multiclass classification", { dl: "dtb0z/multiclass" }, "ml:37"],
       ["a5", "Softmax", { dl: "wects/softmax" }, "ml:38"]
     ] },
-    { id: "u9", title: "Training and optimizers", topics: ["training", "optimizers", "design"], labs: [], lessons: [
+    { id: "u9", title: "Training and optimizers", topics: ["training", "optimizers", "design"], more: "nt-u9", labs: [], lessons: [
       ["n9", "Training a network, step by step", null, "ml:35"],
       ["n10", "Batches, epochs and shuffling", null, "ml:36"],
       ["b1", "Backpropagation: computation graph", { dl: "vu8v5/computation-graph" }, "ml:42-43"],
@@ -135,7 +135,7 @@ window.PLAN = {
       ["b4", "Other layer types", { dl: "i5cjn/additional-layer-types" }, "ml:41"],
       ["w11", "Limits of deep learning", null, "ml:42 d3:61"]
     ] },
-    { id: "u12", title: "Unsupervised learning", topics: ["kmeans", "pca", "tsne", "autoencoders"], labs: [], lessons: [
+    { id: "u12", title: "Unsupervised learning", topics: ["kmeans", "pca", "tsne", "autoencoders"], more: "nt-u12", labs: [], lessons: [
       ["k1", "What is clustering?", { dl: "ci95w/what-is-clustering%3F" }, "ml:64"],
       ["k2", "K-Means intuition", { dl: "o2aux/k-means-intuition" }, "ml:64"],
       ["k3", "K-Means algorithm", { dl: "q7dml/k-means-algorithm" }, "ml:64"],

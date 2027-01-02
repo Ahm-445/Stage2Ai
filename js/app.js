@@ -71,14 +71,15 @@ function editor(ta) {   // Tab indents; press Escape first to leave the editor w
 }
 
 /* ---------- questions ---------- */
-const BANKS = ["ml-foundations", "ml-algorithms", "deep-learning", "unsupervised-learning", "ai-labs"];
-const BANKNAME = { "ml-foundations": "Machine learning foundations", "ml-algorithms": "Machine learning algorithms", "deep-learning": "Deep learning", "unsupervised-learning": "Unsupervised learning", "ai-labs": "NumPy and PyTorch" };
+const BANKS = ["ml-foundations", "ml-algorithms", "deep-learning", "unsupervised-learning", "ai-labs", "new-topics"];
+const BANKNAME = { "ml-foundations": "Machine learning foundations", "ml-algorithms": "Machine learning algorithms", "deep-learning": "Deep learning", "unsupervised-learning": "Unsupervised learning", "ai-labs": "NumPy and PyTorch", "new-topics": "New topics" };
 const Q = {}, ALL = [], TOPIC = {};
 BANKS.forEach(b => { const s = window.QUESTION_BANK[b]; s.topics.forEach(t => TOPIC[t.id] = t.title); s.questions.forEach(q => { q.bank = b; Q[q.id] = q; ALL.push(q); }); });
 upgrade();
 const byTopics = ts => ts.flatMap(t => ALL.filter(q => q.topic === t));
 const UNIT = Object.fromEntries(P.study.map(u => [u.id, u])), REV = Object.fromEntries(P.revision.map(r => [r.id, r]));
-const revTopics = r => r.units.flatMap(u => UNIT[u].topics);
+const moreOf = u => byTopics(u.more ? [u.more] : []).map(q => q.id);   // practice for the new slides, kept out of the quick checks and the full exams
+const revTopics = r => r.units.flatMap(u => UNIT[u].topics).concat(r.units.map(u => UNIT[u].more).filter(Boolean));
 const quick = u => { const all = byTopics(u.topics).filter(q => !q.flag), n = Math.min(8, all.length); return Array.from({ length: n }, (_, i) => all[Math.floor(i * all.length / n)].id); };
 const answered = ids => ids.filter(i => st.ans[i]).length, right = ids => ids.filter(i => st.ans[i] && st.ans[i].c).length;
 const missed = () => Object.keys(st.ans).filter(i => Q[i] && !st.ans[i].c && st.ans[i].d < today());
@@ -103,7 +104,7 @@ function tasksOf(it) {
   if (it.lessons) {
     const must = core(it), d = doneIn(it), next = must.find(l => !st.done[l[0]]) || must[0], q = quick(it), vids = must.some(l => l[2]);
     return (must.length ? [{ t: `${vids ? "Videos and notes" : "Notes"}: ${it.title} (${d} of ${must.length})`, h: `#/study/${it.id}/${next[0]}`, on: d === must.length }] : [])
-      .concat(it.labs.map(i => ({ t: (LAB[i].exr ? "Exercise: " : "Lab: ") + LAB[i].title, h: "#/lab/" + i, on: labFull(LAB[i]) })), q.length ? [{ t: `Quick check, ${q.length} questions`, h: "#/quiz/" + it.id, on: answered(q) === q.length }] : [], it.lessons.filter(l => l[4]).map(l => ({ t: "Optional: " + l[1], h: `#/study/${it.id}/${l[0]}`, on: !!st.done[l[0]], opt: true })));
+      .concat(it.labs.map(i => ({ t: (LAB[i].exr ? "Exercise: " : "Lab: ") + LAB[i].title, h: "#/lab/" + i, on: labFull(LAB[i]) })), q.length ? [{ t: `Quick check, ${q.length} questions`, h: "#/quiz/" + it.id, on: answered(q) === q.length }] : [], it.more ? [{ t: `New topics, ${moreOf(it).length} practice questions`, h: "#/quiz/" + it.more, on: answered(moreOf(it)) === moreOf(it).length }] : [], it.lessons.filter(l => l[4]).map(l => ({ t: "Optional: " + l[1], h: `#/study/${it.id}/${l[0]}`, on: !!st.done[l[0]], opt: true })));
   }
   if (it.units) { const ids = byTopics(revTopics(it)).map(q => q.id);
     return [{ t: `${it.title}: notes and ${ids.length} questions`, h: "#/revision/" + it.id, on: answered(ids) === ids.length }].concat(it.practical.map(p => { const q = prac(p); return { t: yearOf(q) + " practical: " + q.short.replace(/^Q\d · /, ""), h: "#/practical/" + p, on: q.steps.every(s => st.prac[p + ":" + s.id]) }; })); }
@@ -231,7 +232,7 @@ function vLab(id) {
 /* ---------- questions, one at a time ---------- */
 function expl(q) { const e = q.explanation || {}, ar = st.ar && e.ar; return `<div class="md ${ar ? "ar" : ""}" ${ar ? 'lang="ar"' : ""}>${md(ar ? e.ar : e.en)}</div>${q.flag ? `<p class="muted" style="margin-top:8px"><b>Unclear answer key:</b> ${esc(q.flag)}</p>` : ""}${e.ar ? `<button class="link" data-ar>${st.ar ? "Explain in English" : "اشرح بالعربي"}</button>` : ""}`; }
 const qBody = q => `<div class="q md">${md(q.text)}</div>${q.code ? `<pre>${paint(q.code)}</pre>` : ""}${q.image ? `<img src="${esc(q.image)}" alt="${esc(q.imageAlt || "")}">` : ""}`;
-const srcLabel = q => q.isCompilation ? "Past exam or compilation question" : "Practice question";
+const srcLabel = q => q.isCompilation ? "Past exam or compilation question" : q.extra ? "Practice, not a past exam question" : "Practice question";
 function vQuiz(src) {
   let ids, title, back;
   if (UNIT[src]) { ids = quick(UNIT[src]); title = "Quick check: " + UNIT[src].title; back = "#/plan"; }
@@ -247,7 +248,7 @@ function vQuiz(src) {
     const q = Q[ids[i]], p = pickOf(q.id), done = p !== undefined && p !== false, a = ids.filter(x => pickOf(x) !== undefined);
     app.innerHTML = `<div class="wrap cols"><aside class="stack" style="flex:1 1 240px"><h1 style="font-size:28px">${esc(title)}</h1><p>${a.length} of ${ids.length} answered, ${a.filter(x => Q[x].answer === pickOf(x)).length} correct</p>${ids.length <= 60 ? `<div class="grid">${ids.map((x, k) => { const v = pickOf(x); return `<button data-i="${k}" aria-label="Question ${k + 1}" class="${v === undefined ? "" : v === Q[x].answer ? "g" : "b"}" ${k === i ? 'aria-current="true"' : ""}>${k + 1}</button>`; }).join("")}</div>` : bar(a.length, ids.length)}<a href="${back}">Finish for now</a></aside>
     <section class="box stack" style="flex:2.6 1 480px"><div class="row muted" style="justify-content:space-between"><span>Question ${i + 1} of ${ids.length}, ${esc(TOPIC[q.topic])}</span><span>${srcLabel(q)}</span></div>${qBody(q)}<div class="opts">${q.options.map((o, k) => { const g = done && k === q.answer, b = done && k === p && !g; return `<button class="opt ${g ? "good" : b ? "bad" : ""}" data-o="${k}" ${done ? "disabled" : ""}><span class="k">${"ABCDEFGH"[k]}</span><span class="v">${mdi(o)}</span>${g ? '<span class="tag">Correct answer</span>' : b ? '<span class="tag">Your answer</span>' : ""}</button>`; }).join("")}</div>
-    ${done ? `<div class="note" role="status"><b>${p === q.answer ? "Correct." : "Not quite."}</b>${expl(q)}${q.slide ? `<a target="_blank" rel="noopener" href="${pageSrc(pagesOf(q.slide)[0])}">See the slide</a>` : ""}</div>` : ""}<div class="row">${i ? '<button class="btn" id="pv">Back</button>' : ""}${done && !retry ? '<button class="link" id="ag">Try again</button>' : ""}<button class="btn main push" id="nx">${i + 1 < ids.length ? (done ? "Next question" : "Skip") : "Finish"}</button></div></section></div>`;
+    ${done ? `<div class="note" role="status"><b>${p === q.answer ? "Correct." : "Not quite."}</b>${expl(q)}${q.slide ? `<p><a target="_blank" rel="noopener" href="${pageSrc(pagesOf(q.slide)[0])}">See the slide</a></p>` : ""}</div>` : ""}<div class="row">${i ? '<button class="btn" id="pv">Back</button>' : ""}${done && !retry ? '<button class="link" id="ag">Try again</button>' : ""}<button class="btn main push" id="nx">${i + 1 < ids.length ? (done ? "Next question" : "Skip") : "Finish"}</button></div></section></div>`;
     $$("[data-i]").forEach(b => b.onclick = () => { i = +b.dataset.i; draw(1); });
     $$("[data-o]").forEach(b => b.onclick = () => { const k = +b.dataset.o; now[q.id] = k; st.ans[q.id] = { p: k, c: k === q.answer, d: today() }; save(); draw(); $("#nx").focus({ preventScroll: true }); });
     const ar = $("[data-ar]"); if (ar) ar.onclick = () => { st.ar = !st.ar; save(); draw(); };
@@ -304,7 +305,7 @@ function vPractical(id) {
 /* ---------- full exams ---------- */
 const THEORY_N = 100, THEORY_MIN = 120, PRAC_MIN = 180, PX = Object.fromEntries(window.PRACTICAL_EXAMS.map(e => [e.id, e]));
 function theorySet(n) {
-  const ok = ALL.filter(q => !q.flag), past = ok.filter(q => q.isCompilation), other = ok.filter(q => !q.isCompilation), half = (a, k) => a.filter((_, i) => i % 2 === k);
+  const ok = ALL.filter(q => !q.flag && !q.extra), past = ok.filter(q => q.isCompilation), other = ok.filter(q => !q.isCompilation), half = (a, k) => a.filter((_, i) => i % 2 === k);
   const e = k => half(past, k).slice(0, 97).concat(half(other, k).filter((_, i) => i % 6 === 0).slice(0, 3)).map(q => q.id);
   if (n < 3) return mix(e(n - 1), "exam" + n);
   const used = new Set(e(0).concat(e(1))), miss = ok.filter(q => st.ans[q.id] && !st.ans[q.id].c), out = [...new Set(miss.concat(ok.filter(q => !used.has(q.id)), mix(ok, "x3", q => q.id)).map(q => q.id))];
@@ -415,7 +416,7 @@ function vSync(code) {
 const newItems = () => P.study.flatMap(u => u.lessons.filter(l => P.news.lessons.includes(l[0])).map(l => [u, l]));
 function vNew() {
   const it = newItems(), d = it.filter(([, l]) => st.done[l[0]]).length;
-  app.innerHTML = `<div class="wrap stack" style="max-width:860px;gap:28px"><h1>What changed</h1><p>KAUST Academy updated the slides for the four days. The notes and lessons here follow the new version. The theory questions are still the past exam questions.</p><section class="stack s8"><h2>New lessons, ${d} of ${it.length} done</h2><ul class="lessons">${it.map(([u, l]) => `<li><a href="#/study/${u.id}/${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}</span><span class="d">${esc(u.title)}</span></a></li>`).join("")}</ul></section><section class="stack s8"><h2>Explanations that changed</h2>${P.news.changed.map(c => `<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p>`).join("")}</section><section class="stack s8"><h2>2026 practical exam</h2><div class="list">${PB.questions.filter(q => yearOf(q) === 2026).map(q => `<a class="item" href="#/practical/${q.id}">${tick(q.steps.every(s => st.prac[q.id + ":" + s.id]))}<b class="g">${esc(q.title)}</b></a>`).join("")}</div></section></div>`;
+  app.innerHTML = `<div class="wrap stack" style="max-width:860px;gap:28px"><h1>What changed</h1><p>KAUST Academy updated the slides for the four days. The notes and lessons here follow the new version. The full exams still use the past exam questions.</p><section class="stack s8"><h2>New lessons, ${d} of ${it.length} done</h2><ul class="lessons">${it.map(([u, l]) => `<li><a href="#/study/${u.id}/${l[0]}">${tick(st.done[l[0]])}<span class="t">${esc(l[1])}</span><span class="d">${esc(u.title)}</span></a></li>`).join("")}</ul></section><section class="stack s8"><h2>Practice questions for the new topics</h2><p>Written for this site. They are not past exam questions.</p><div class="list">${P.study.filter(u => u.more).map(u => { const q = moreOf(u); return `<a class="item" href="#/quiz/${u.more}"><b class="g">${esc(TOPIC[u.more].replace("New: ", "").replace(/^./, c => c.toUpperCase()))}</b><span class="muted">${answered(q)} of ${q.length}</span>${bar(answered(q), q.length)}</a>`; }).join("")}</div></section><section class="stack s8"><h2>Explanations that changed</h2>${P.news.changed.map(c => `<p><b>${esc(c[0])}.</b> ${esc(c[1])}</p>`).join("")}</section><section class="stack s8"><h2>2026 practical exam</h2><div class="list">${PB.questions.filter(q => yearOf(q) === 2026).map(q => `<a class="item" href="#/practical/${q.id}">${tick(q.steps.every(s => st.prac[q.id + ":" + s.id]))}<b class="g">${esc(q.title)}</b></a>`).join("")}</div></section></div>`;
 }
 /* Shown once to each person who already had a plan. New people do not need it. */
 let newsReady = !Sync.on;   // with sync on, wait: another device may have shown it already
@@ -423,7 +424,7 @@ function showNews() {
   const p = location.hash.replace(/^#\/?/, "").split("/")[0];
   if (!newsReady || !["plan", "", "day", "study", "labs", "revision", "exams", "settings"].includes(p) || !st.name || st.news === P.news.id || $("dialog[open]")) return;
   const n = newItems().filter(([, l]) => !st.done[l[0]]).length, d = document.createElement("dialog");
-  d.innerHTML = `<form method="dialog" class="stack"><h2>The slides were updated</h2><p>KAUST Academy changed the slides for the four days, so this site has new content:</p><ul style="padding-left:20px;display:grid;gap:8px"><li><b>${n} new lessons.</b> They show as not done, so your progress may go down a little.</li><li><b>The 2026 practical exam</b>, with solutions.</li><li><b>Samar's new notes</b> on every page, and as a PDF.</li><li><b>Some explanations changed</b>, such as squared error for classification and the F1 baseline.</li></ul><p>Everything you finished is still saved.</p><div class="row"><button class="btn main" value="y">See what changed</button><button class="btn" value="n">Close</button></div></form>`;
+  d.innerHTML = `<form method="dialog" class="stack"><h2>The slides were updated</h2><p>KAUST Academy changed the slides for the four days, so this site has new content:</p><ul style="padding-left:20px;display:grid;gap:8px"><li><b>${n} new lessons.</b> They show as not done, so your progress may go down a little.</li><li><b>${ALL.filter(q => q.extra).length} practice questions</b> for the new topics.</li><li><b>The 2026 practical exam</b>, with solutions.</li><li><b>Samar's new notes</b> on every page, and as a PDF.</li><li><b>Some explanations changed</b>, such as squared error for classification and the F1 baseline.</li></ul><p>Everything you finished is still saved.</p><div class="row"><button class="btn main" value="y">See what changed</button><button class="btn" value="n">Close</button></div></form>`;
   document.body.append(d);
   d.addEventListener("close", () => { const y = d.returnValue === "y"; d.remove(); st.news = P.news.id; save(); if (y) location.hash = "#/new"; });
   d.showModal();
